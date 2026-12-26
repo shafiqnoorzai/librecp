@@ -21,7 +21,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 
 ## Feature matrix
 
-| Capability | Common in panels | VPSDeck 0.21.0 |
+| Capability | Common in panels | VPSDeck 0.22.0 |
 | --- | --- | --- |
 | Static, PHP and reverse-proxy websites | Yes | Yes — Caddy blocks with validation and rollback |
 | Automatic HTTPS / custom certificates | Yes | Yes — Let's Encrypt via Caddy, internal, custom files, or HTTP only |
@@ -29,7 +29,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | DNS records and zone export | Yes | Yes — A, AAAA, CNAME, MX, TXT, NS, SRV, CAA; BIND zone render, check, reload, export |
 | Domain renewal tracking | Sometimes | Yes — registrar, expiry, nameservers, notes; expiring-soon indicators |
 | Local DNS publishing | Yes (Hestia/Virtualmin) | Yes — BIND 9 with `named-checkzone` validation and atomically restored failures |
-| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.21.0 — zone export and copy-ready records provided instead |
+| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.22.0 — zone export and copy-ready records provided instead |
 | Docker containers (run, start/stop, logs, inspect) | Yes | Yes — with CPU/memory stats and masked secret env vars |
 | Docker Compose stacks | Yes (Coolify/1Panel) | Yes — managed stacks with validated deploy, edit/redeploy, restart, down and remove |
 | Images, volumes, networks | Yes | Yes — list, pull/create, remove |
@@ -47,6 +47,10 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | Monitoring | Yes | Live CPU/memory/swap-zram/disk usage panel with load and uptime, 30-minute history, service status |
 | Mobile experience | Yes | Responsive layout, mobile-friendly sidebar drawer with Quick links grid, 48 px touch targets, close button/scrim/Escape, one-click toggle (desktop collapse persisted), 390×844 verified |
 | Per-site PHP limits | Yes | Yes — `.user.ini` managed block per PHP website: memory_limit, upload_max_filesize, post_max_size, max_execution_time, display_errors (validated, existing lines preserved) |
+| Cloudflare DNS/TLS | Yes | Yes — API token connection, zone records (A/AAAA/CNAME/TXT/MX) create/list/delete, proxy toggle, SSL mode + Always Use HTTPS |
+| Git deployment / staging | Yes | Git deploy per static/PHP website: repo URL + branch, clone on empty root, fetch/reset on later deploys, last commit/status; no separate staging environment yet |
+| Mail deliverability | Yes | Deliverability page: SPF, DKIM, DMARC policy, MX, A/AAAA, PTR checks per mail domain + Postfix queue status |
+| Multi-server management | Yes | Servers page: local + remote VPSDeck instances over the REST API with Bearer tokens, health/version/metrics checks (monitoring/automation foundation; no remote mutations yet) |
 | Users, roles & API tokens | Yes | Yes — Administrator / Operator / Viewer roles enforced server-side, admin Users page, per-user API bearer tokens (hashed, shown once, expiry, revoke) |
 | Logs viewer | Yes | Yes — Logs page for VPSDeck, Caddy, PHP-FPM, SSH/fail2ban, mail and Docker containers with source picker, filter, auto-refresh and download |
 | Firewall / fail2ban / SSH hardening / unattended updates | Yes | Yes — Security page: UFW rules + enable/disable with SSH guard, SSH drop-in validation/reload/rollback with key safety check, fail2ban jails + unban, unattended-upgrades & pending update counts |

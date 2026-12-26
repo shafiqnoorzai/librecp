@@ -143,6 +143,33 @@ type APIToken struct {
 	ExpiresAt  int64  `json:"expires_at"`
 }
 
+// GitDeploy stores per-website Git deployment configuration and last result.
+type GitDeploy struct {
+	SiteID         int64  `json:"site_id"`
+	RepoURL        string `json:"repo_url"`
+	Branch         string `json:"branch"`
+	LastCommit     string `json:"last_commit"`
+	LastStatus     string `json:"last_status"`
+	LastDetail     string `json:"last_detail"`
+	LastDeployedAt int64  `json:"last_deployed_at"`
+	UpdatedAt      int64  `json:"updated_at"`
+}
+
+// RemoteServer is another VPSDeck instance monitored from this panel.
+type RemoteServer struct {
+	ID            int64  `json:"id"`
+	Name          string `json:"name"`
+	URL           string `json:"url"`
+	Token         string `json:"-"`
+	HasToken      bool   `json:"has_token"`
+	CreatedAt     int64  `json:"created_at"`
+	LastCheckedAt int64  `json:"last_checked_at"`
+	LastStatus    string `json:"last_status"`
+	LastVersion   string `json:"last_version"`
+	LastDetail    string `json:"last_detail"`
+	LastMetrics   string `json:"last_metrics"`
+}
+
 // CronJob is one VPSDeck-managed cron entry written to /etc/cron.d.
 type CronJob struct {
 	ID        int64  `json:"id"`

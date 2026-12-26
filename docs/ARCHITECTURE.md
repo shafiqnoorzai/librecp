@@ -158,6 +158,14 @@ flowchart LR
 - The panel mirrors mail domains, mailboxes and aliases in SQLite for display and counts. Operations fail cleanly if the container is not deployed or not running. If the mirror insert fails after DMS succeeded, the DMS change is rolled back.
 - Email DNS checklist: MX (`@ → mail host`, priority 10), SPF (`v=spf1 mx ~all`), DMARC (`v=DMARC1; p=none; rua=mailto:postmaster@<domain>`), DKIM (`mail._domainkey`), and a host A record when the mail hostname sits inside the managed zone. "Add missing records to zone" inserts missing values into the local DNS zone and runs the BIND sync.
 
+### Cloudflare, Git, deliverability and remote servers
+
+- Cloudflare client (`internal/integrations/cloudflare.go`) + `panel/cloudflare.go`: token in settings, zones/records/TLS endpoints and `pages/cloudflare.js`.
+- Git deploy (`panel/git_deploy.go`, `git_deploys` table, Websites modal): URL/branch validation, clone/fetch/reset via Runner, ownership restore, audit.
+- Deliverability (`panel/deliverability.go`, `pages/deliverability.js`): per-mail-domain DNS checks with `net.DefaultResolver` + `docker exec postqueue -p` queue count; pure helpers `findSPF/findDMARC/findDKIM/parseQueueCount` tested.
+- Remote servers (`panel/remote_servers.go`, `remote_servers` table, `pages/servers.js`): CRUD + GET-only checks (`/api/health`, `/api/dashboard`) with optional Bearer token; token redacted in API and UI.
+- Tests: `TestCloudflareClient`, `TestGitDeployAPI`, `TestRemoteServersAPI`, `TestDeliverabilityHelpers`.
+
 ### Cron and PHP settings
 
 - `cron_jobs` + `panel/cron.go`: validate 5-field cron expressions (`validCronField`) and single-line commands, render all jobs (enabled active, disabled commented) to `s.cronFile` (`VPSDECK_CRON_FILE` env or `/etc/cron.d/vpsdeck-managed`) via temp-file + rename, and expose `GET|POST /api/cron`, `PUT|DELETE /api/cron/{id}`.

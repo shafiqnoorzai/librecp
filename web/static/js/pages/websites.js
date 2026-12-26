@@ -59,7 +59,7 @@ function rowHTML(s) {
     <td>${tlsBadge(s.tls_mode)}</td>
     <td><button type="button" class="status-toggle ${s.status === "active" ? "" : "off"}" data-toggle-site="${s.id}" title="${s.status === "active" ? "Click to disable" : "Click to enable"}"><span class="status-dot"></span>${s.status === "active" ? "Active" : "Disabled"}</button></td>
     <td><div class="row-actions">
-      ${s.type !== "proxy" ? `<a class="btn btn-sm btn-icon btn-ghost" href="#/files?root=site-${s.id}" title="Browse site files" aria-label="Browse files for ${esc(s.domain)}">${icon("folder")}</a>` : ""}
+      ${s.type !== "proxy" ? `<a class="btn btn-sm btn-icon btn-ghost" href="#/files?root=site-${s.id}" title="Browse site files" aria-label="Browse files for ${esc(s.domain)}">${icon("folder")}</a><button type="button" class="btn btn-sm btn-icon btn-ghost" data-git-site="${s.id}" title="Git deploy" aria-label="Git deploy for ${esc(s.domain)}">${icon("terminal")}</button>` : ""}
       ${s.type === "php" ? `<button type="button" class="btn btn-sm btn-icon btn-ghost" data-php-site="${s.id}" title="PHP settings (.user.ini)" aria-label="PHP settings for ${esc(s.domain)}">${icon("sliders")}</button>` : ""}
       <button type="button" class="btn btn-sm btn-icon btn-ghost" data-config-site="${s.id}" title="View Caddy config" aria-label="View Caddy config for ${esc(s.domain)}">${icon("code")}</button>
       <button type="button" class="btn btn-sm btn-icon btn-ghost" data-edit-site="${s.id}" title="Edit website" aria-label="Edit ${esc(s.domain)}">${icon("edit")}</button>
@@ -321,6 +321,7 @@ export async function render(view, query) {
     if (t.matches("[data-delete-site]")) { const s = item(t.dataset.deleteSite); if (s) deleteSite(s); return; }
     if (t.matches("[data-config-site]")) { const s = item(t.dataset.configSite); if (s) showConfig(s); return; }
     if (t.matches("[data-php-site]")) { const s = item(t.dataset.phpSite); if (s) openPHPSettings(s); return; }
+    if (t.matches("[data-git-site]")) { const s = item(t.dataset.gitSite); if (s) openGitDeploy(s); return; }
     if (t.matches("[data-toggle-site]")) { const s = item(t.dataset.toggleSite); if (s) toggleSite(s); return; }
   });
 
@@ -329,6 +330,60 @@ export async function render(view, query) {
     history.replaceState(null, "", "#/websites");
     openSiteModal(null);
   }
+}
+
+async function openGitDeploy(site) {
+  let info;
+  try {
+    info = await api(`/sites/${site.id}/git`);
+  } catch (err) {
+    toast(err.message || "Could not load Git settings.", "error");
+    return;
+  }
+  const d = info.deploy || {};
+  const body = `<form id="git-form" novalidate>
+    <div class="form-error" id="git-error" role="alert"></div>
+    <div class="notice" style="margin-bottom:12px">${icon("info")}<div>First deploy requires an <strong>empty document root</strong>. Subsequent deploys fetch the branch and reset the working tree to it (<code>git fetch</code> + <code>git reset --hard</code>) — commit or back up local edits first.</div></div>
+    <div class="form-grid">
+      <div class="field span-2"><label for="git-repo">Repository URL</label><input class="input mono" id="git-repo" value="${esc(d.repo_url || "")}" placeholder="https://github.com/you/site.git" autocomplete="off" spellcheck="false"><div class="hint">https://, ssh:// or git@host:path. For private repos, use a deploy token URL or SSH key on the server (non-interactive prompts are disabled).</div></div>
+      <div class="field"><label for="git-branch">Branch</label><input class="input mono" id="git-branch" value="${esc(d.branch || "main")}" placeholder="main" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label>Last deploy</label><div class="form-note" style="margin-top:8px">${d.last_deployed_at ? `${esc(d.last_status || "")} ${d.last_commit ? "· " + esc(d.last_commit) : ""} · ${esc(new Date(d.last_deployed_at * 1000).toLocaleString())}` : "Never deployed"}${info.has_git ? " · .git present" : " · no .git yet"}</div></div>
+    </div>
+    ${d.last_detail ? `<p class="form-note" style="margin-top:8px">${esc(d.last_detail)}</p>` : ""}
+  </form>`;
+  const m = openModal({
+    title: `Git deployment · ${site.name || site.domain}`,
+    sub: site.domain,
+    size: "wide",
+    body,
+    footer: `<button type="button" class="btn" data-cancel>Close</button><button type="button" class="btn" id="git-save">${icon("save")}Save config</button><button type="button" class="btn btn-primary" id="git-deploy">${icon("download")}Deploy now</button>`,
+  });
+  const q = (sel) => m.bodyEl.querySelector(sel);
+  const err = q("#git-error");
+  const saveCfg = async () => {
+    const payload = { repo_url: q("#git-repo").value.trim(), branch: q("#git-branch").value.trim() };
+    if (!payload.repo_url) { showFormError(err, "Enter the repository URL."); return null; }
+    await api(`/sites/${site.id}/git`, { method: "PUT", body: payload });
+    return payload;
+  };
+  m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
+  m.footerEl.querySelector("#git-save").addEventListener("click", async (e) => {
+    hideFormError(err);
+    const b = e.currentTarget;
+    setBusy(b, true, "Saving…");
+    try { await saveCfg(); toast("Git deployment settings saved."); } catch (ex) { setBusy(b, false); showFormError(err, ex.message); }
+  });
+  m.footerEl.querySelector("#git-deploy").addEventListener("click", async (e) => {
+    hideFormError(err);
+    const b = e.currentTarget;
+    setBusy(b, true, "Deploying…");
+    try {
+      await saveCfg();
+      const res = await api(`/sites/${site.id}/git/deploy`, { method: "POST", body: {} });
+      toast(res.message || "Deployed from Git.");
+      m.close();
+    } catch (ex) { setBusy(b, false); showFormError(err, ex.message || "Deploy failed."); }
+  });
 }
 
 async function openPHPSettings(site) {

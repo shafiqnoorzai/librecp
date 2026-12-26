@@ -183,6 +183,28 @@ func (s *Store) migrate() error {
 			last_used_at INTEGER NOT NULL DEFAULT 0,
 			expires_at INTEGER NOT NULL DEFAULT 0
 		)`,
+		`CREATE TABLE IF NOT EXISTS git_deploys (
+			site_id INTEGER PRIMARY KEY,
+			repo_url TEXT NOT NULL DEFAULT '',
+			branch TEXT NOT NULL DEFAULT 'main',
+			last_commit TEXT NOT NULL DEFAULT '',
+			last_status TEXT NOT NULL DEFAULT '',
+			last_detail TEXT NOT NULL DEFAULT '',
+			last_deployed_at INTEGER NOT NULL DEFAULT 0,
+			updated_at INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS remote_servers (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			url TEXT NOT NULL,
+			token TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL,
+			last_checked_at INTEGER NOT NULL DEFAULT 0,
+			last_status TEXT NOT NULL DEFAULT '',
+			last_version TEXT NOT NULL DEFAULT '',
+			last_detail TEXT NOT NULL DEFAULT '',
+			last_metrics TEXT NOT NULL DEFAULT ''
+		)`,
 		`CREATE TABLE IF NOT EXISTS cron_jobs (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			name TEXT NOT NULL,

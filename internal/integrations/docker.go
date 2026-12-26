@@ -810,10 +810,13 @@ func (d *Docker) ComposeAction(ctx context.Context, slug, action string) error {
 		args = append(base, "down", "--remove-orphans")
 	case "restart":
 		args = append(base, "restart")
+	case "pull":
+		args = append(base, "pull")
+		timeout = 8 * time.Minute
 	default:
 		return fmt.Errorf("unsupported compose action %q", action)
 	}
-	if d.DryRun && action == "up" {
+	if d.DryRun && (action == "up" || action == "pull" || action == "restart") {
 		return nil
 	}
 	_, stderr, err := d.docker(ctx, timeout, args...)
@@ -821,6 +824,39 @@ func (d *Docker) ComposeAction(ctx context.Context, slug, action string) error {
 		return fmt.Errorf("%s", system.CommandError("docker compose "+action, stderr, err))
 	}
 	return nil
+}
+
+// ComposeLogs returns the combined logs of a managed stack's containers.
+func (d *Docker) ComposeLogs(ctx context.Context, slug string, tail int) (string, error) {
+	if !IsValidSlug(slug) {
+		return "", fmt.Errorf("invalid stack name")
+	}
+	file := d.ComposeDir(slug)
+	if _, err := os.Stat(file); err != nil {
+		return "", fmt.Errorf("stack not found")
+	}
+	if tail <= 0 {
+		tail = 200
+	}
+	if tail > 1000 {
+		tail = 1000
+	}
+	if d.DryRun {
+		return "dry-run: container logs are not available in dry-run mode", nil
+	}
+	project := "vpsdeck-" + slug
+	out, stderr, err := d.docker(ctx, 30*time.Second, "compose", "-p", project, "-f", file, "logs", "--tail", strconv.Itoa(tail), "--no-color")
+	text := string(out)
+	if len(stderr) > 0 {
+		if text != "" && !strings.HasSuffix(text, "\n") {
+			text += "\n"
+		}
+		text += string(stderr)
+	}
+	if err != nil && text == "" {
+		return "", fmt.Errorf("%s", system.CommandError("docker compose logs", stderr, err))
+	}
+	return text, nil
 }
 
 // DeleteCompose brings a stack down (when Docker works) and removes managed files.

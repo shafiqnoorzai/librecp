@@ -873,6 +873,12 @@ html[data-theme="dark"] .fm-crumb { color: var(--teal-bright); }
 .fm-layout + .notice { margin-top: 14px; }
 .fm-layout.with-upload-dock { padding-bottom: 300px; }
 
+/* ---------- logs page ---------- */
+.logs-toolbar { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 10px 12px; padding: 13px 15px 11px; border-bottom: 1px solid var(--line); background: var(--surface-2); }
+.logs-toolbar .check { margin-bottom: 6px; font-size: 12px; }
+.logs-meta-row { display: flex; justify-content: space-between; padding: 7px 15px; border-bottom: 1px solid var(--line); }
+.logs-page-pre { margin: 0; border: none; border-radius: 0 0 var(--radius) var(--radius); padding: 13px 15px; min-height: 420px; max-height: 68vh; overflow: auto; background: #0b1820; color: #d6e4e7; font-size: 12px; line-height: 1.55; white-space: pre-wrap; word-break: break-word; tab-size: 4; }
+
 /* ---------- security center ---------- */
 .sec-rules { margin-top: 14px; display: flex; flex-direction: column; gap: 6px; }
 .sec-rule { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface-2); }

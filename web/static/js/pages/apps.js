@@ -1,6 +1,6 @@
 import { api } from "../runtime.js";
 import {
-  icon, esc, toast, openModal, setBusy, showFormError, hideFormError, showCredentials, fmtDateTime,
+  icon, esc, toast, openModal, confirmDialog, setBusy, showFormError, hideFormError, showCredentials, fmtDateTime,
 } from "../ui.js";
 
 let viewEl = null;
@@ -98,7 +98,14 @@ function installedHTML() {
     const statusBadge = inst.status === "installed" ? `<span class="badge badge-green">installed</span>` : `<span class="badge badge-amber">${esc(inst.status)}</span>`;
     const actions = [`<a class="btn btn-sm btn-primary" href="${esc(adminURL)}" target="_blank" rel="noopener">${icon("external")}${esc(adminButtonLabel(app))}</a>`];
     if (isPHP && inst.site_id) actions.push(`<a class="btn btn-sm" href="#/files?root=site-${inst.site_id}" title="Browse app files">${icon("folder")}Files</a>`);
-    if (!isPHP) actions.push(`<a class="btn btn-sm" href="#/docker" title="Manage Docker stacks">${icon("box")}Stacks</a>`);
+    if (!isPHP) {
+      if (inst.stack_slug) {
+        actions.push(`<button type="button" class="btn btn-sm" data-app-update="${inst.id}" title="Pull the latest image and recreate this app (data is kept)">${icon("refresh")}Update</button>`);
+        actions.push(`<button type="button" class="btn btn-sm btn-icon btn-ghost" data-app-restart="${inst.id}" title="Restart app" aria-label="Restart ${esc(inst.app_name || app.name)}">${icon("play")}</button>`);
+        actions.push(`<button type="button" class="btn btn-sm btn-icon btn-ghost" data-app-logs="${inst.id}" title="View app logs" aria-label="View logs for ${esc(inst.app_name || app.name)}">${icon("terminal")}</button>`);
+      }
+      actions.push(`<a class="btn btn-sm" href="#/docker" title="Manage Docker stacks">${icon("box")}Stacks</a>`);
+    }
     actions.push(`<a class="btn btn-sm btn-icon btn-ghost" href="https://${esc(inst.domain)}" target="_blank" rel="noopener" title="Visit site" aria-label="Visit ${esc(inst.domain)}">${icon("globe")}</a>`);
     return `<tr>
       <td><div class="app-mini">${logoHTML(app, true)}<div class="cell-text"><span class="cell-title">${esc(inst.app_name || app.name)}</span><span class="cell-sub">${inst.detail ? esc(inst.detail) : (isPHP ? "PHP app" : "Docker Compose")}</span></div></div></td>
@@ -282,5 +289,61 @@ export async function render(view) {
       try { await loadData(); view.innerHTML = pageHTML(); } catch (err) { toast(err.message, "error"); } finally { setBusy(t, false); }
       return;
     }
+    if (t.matches("[data-app-update]")) {
+      const inst = installs.find((x) => String(x.id) === String(t.dataset.appUpdate));
+      if (!inst) return;
+      const ok = await confirmDialog({
+        title: `Update ${inst.app_name || inst.app_id}?`,
+        message: `Pull the latest container image and recreate <strong>${esc(inst.app_name || inst.app_id)}</strong>? Persistent volumes and data are kept. The app may be briefly unavailable during the restart.`,
+        confirmText: "Update app",
+      });
+      if (!ok) return;
+      setBusy(t, true, "Updating…");
+      try {
+        const res = await api(`/apps/installed/${inst.id}/update`, { method: "POST", body: {} });
+        toast(res.message || "App updated.");
+        await loadData(); renderInstalled();
+      } catch (err) { setBusy(t, false); toast(err.message || "Update failed.", "error"); }
+      return;
+    }
+    if (t.matches("[data-app-restart]")) {
+      const inst = installs.find((x) => String(x.id) === String(t.dataset.appRestart));
+      if (!inst) return;
+      setBusy(t, true, "Restarting…");
+      try {
+        const res = await api(`/apps/installed/${inst.id}/restart`, { method: "POST", body: {} });
+        toast(res.message || "App restarted.");
+      } catch (err) { toast(err.message || "Restart failed.", "error"); } finally { setBusy(t, false); }
+      return;
+    }
+    if (t.matches("[data-app-logs]")) {
+      const inst = installs.find((x) => String(x.id) === String(t.dataset.appLogs));
+      if (inst) openAppLogs(inst);
+      return;
+    }
   });
+}
+
+function openAppLogs(inst) {
+  const m = openModal({
+    title: `Logs · ${inst.app_name || inst.app_id}`,
+    sub: inst.domain,
+    size: "wide",
+    body: `<div class="row wrap" style="margin-bottom:10px;gap:8px"><button type="button" class="btn btn-sm" data-app-logs-reload>${icon("refresh")}Reload logs</button><span class="form-note">Container stdout/stderr from the managed Compose stack (latest 300 lines)</span></div><pre class="logs-pre logs-page-pre" id="app-logs-pre" style="min-height:320px;border-radius:10px;border:1px solid var(--line)">Loading logs…</pre>`,
+    footer: `<button type="button" class="btn" data-cancel>Close</button>`,
+  });
+  const pre = m.bodyEl.querySelector("#app-logs-pre");
+  const load = async () => {
+    pre.textContent = "Loading logs…";
+    try {
+      const res = await api(`/apps/installed/${inst.id}/logs?lines=300`);
+      pre.textContent = res.logs || "(no log output)";
+      pre.scrollTop = pre.scrollHeight;
+    } catch (err) {
+      pre.textContent = "Could not load logs: " + (err.message || "unknown error");
+    }
+  };
+  m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
+  m.bodyEl.querySelector("[data-app-logs-reload]").addEventListener("click", load);
+  load();
 }

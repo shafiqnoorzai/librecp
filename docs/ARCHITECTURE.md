@@ -158,6 +158,11 @@ flowchart LR
 - The panel mirrors mail domains, mailboxes and aliases in SQLite for display and counts. Operations fail cleanly if the container is not deployed or not running. If the mirror insert fails after DMS succeeded, the DMS change is rolled back.
 - Email DNS checklist: MX (`@ → mail host`, priority 10), SPF (`v=spf1 mx ~all`), DMARC (`v=DMARC1; p=none; rua=mailto:postmaster@<domain>`), DKIM (`mail._domainkey`), and a host A record when the mail hostname sits inside the managed zone. "Add missing records to zone" inserts missing values into the local DNS zone and runs the BIND sync.
 
+### Logs and app actions
+
+- `GET /api/logs?source=&lines=` resolves allowlisted sources (journal units `vpsdeck`/`caddy`/`auth`, files `/var/log/php8.4-fpm.log` + slow log via 1 MB tail, Docker containers via `docker logs`) and returns lines plus the source list. Frontend `pages/logs.js` handles source/line selection, client-side filter, auto-refresh timer and download.
+- `POST /api/apps/installed/{id}/update|restart` and `GET /api/apps/installed/{id}/logs` operate only on managed Compose app records with a `stack_slug`; `Docker.ComposeAction` supports pull/up/restart and `Docker.ComposeLogs` runs `docker compose logs`. `TestAppActionEndpoints`, `TestLogsAPI`, `TestTailLogFile` cover the handlers.
+
 ### Security center
 
 - `GET /api/security` aggregates `integrations.FirewallStatusInfo` (UFW status + `ufw show added`), `SSHStatusInfo` (`sshd -T`), `Fail2banStatusInfo` (`fail2ban-client status` + per-jail details), and `UpdatesStatusInfo` (unattended-upgrades service, `/var/run/reboot-required`, log tail, `apt-get -s upgrade` counts).

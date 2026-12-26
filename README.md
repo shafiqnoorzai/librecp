@@ -153,7 +153,7 @@ Then open the panel URL and create the administrator account. Setup only works o
 | --- | --- |
 | `VPSDECK_DOMAIN` | Panel FQDN for Caddy HTTPS reverse proxy |
 | `VPSDECK_ACME_EMAIL` | ACME account email for that site |
-| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.18.1`); `latest` follows GitHub's newest release |
+| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.19.0`); `latest` follows GitHub's newest release |
 | `VPSDECK_BIN` | Install this local binary instead of downloading |
 | `VPSDECK_SKIP_DOCKER=1` | Skip Docker / Compose packages |
 | `VPSDECK_SKIP_PHP=1` | Skip PHP-FPM and common PHP extensions |
@@ -326,7 +326,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for request flow, schema and sy
 
 ## Limitations & roadmap
 
-VPSDeck 0.18.1 is a complete single-admin panel, not a hosting billing platform. Known gaps:
+VPSDeck 0.19.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
 
 - No 2FA, API tokens, multi-user roles/resellers, web terminal, cron editor or firewall/fail2ban rule editor.
 - The file manager is intentionally limited to `VPSDECK_WEB_ROOT` and static/PHP site roots; it does not browse the whole server filesystem, and there is no archive/zip extraction or folder download yet.
@@ -344,7 +344,7 @@ The feature set was cross-checked against [CloudPanel](https://www.cloudpanel.io
 
 ## Project status
 
-VPSDeck 0.18.1 was built and verified on Debian 13:
+VPSDeck 0.19.0 was built and verified on Debian 13:
 
 - `go test ./...` passes across `integrations`, `panel`, `store` and `system`; `go vet` and `gofmt` are clean.
 - The embedded UI was driven in headless Chromium across every page and flow with zero console or network errors, including file-manager create/edit/upload/conflict/rename/delete flows, light/dark themes and a 390×844 mobile viewport.
@@ -352,6 +352,12 @@ VPSDeck 0.18.1 was built and verified on Debian 13:
 - `scripts/install.sh` passed `bash -n` and its download/checksum URLs match the published release assets; it has not been executed end-to-end on a clean VPS from this environment. Run it on a fresh Debian/Ubuntu VPS (or a snapshot) first and report anything it misses.
 
 ## Changelog
+
+### 0.19.0
+
+- New **Logs** page (System → Logs): live viewer for VPSDeck, Caddy, PHP-FPM/slow log, SSH & fail2ban, mail server and every Docker container, with source picker, line count (100–1000), text filter, auto-refresh every 5 s and download. Reads journalctl, capped tail reads of log files (last 1 MB) or `docker logs`; sources are allowlisted and container names validated.
+- **Installed app controls** on the App Store installed table for managed container apps: **Update** (pull latest image + recreate stack, data kept), **Restart**, and **Logs** modal (`docker compose logs`). PHP apps keep Files/Admin actions. New APIs: `POST /api/apps/installed/{id}/update`, `POST .../restart`, `GET .../logs`. Audited as `app.update` / `app.restart`.
+- Docker integration: `ComposeAction` supports `pull` and dry-run no-ops for pull/restart; new `ComposeLogs`. Tests for log tailing/API allowlist and installed-app actions. Version 0.19.0.
 
 ### 0.18.1
 

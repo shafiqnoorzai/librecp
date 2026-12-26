@@ -152,6 +152,9 @@ func (s *Server) routes() {
 
 	m.Handle("GET /api/apps", s.auth(http.HandlerFunc(s.handleApps)))
 	m.Handle("POST /api/apps/install", s.auth(http.HandlerFunc(s.handleInstallApp)))
+	m.Handle("POST /api/apps/installed/{id}/update", s.auth(http.HandlerFunc(s.handleAppUpdate)))
+	m.Handle("POST /api/apps/installed/{id}/restart", s.auth(http.HandlerFunc(s.handleAppRestart)))
+	m.Handle("GET /api/apps/installed/{id}/logs", s.auth(http.HandlerFunc(s.handleAppLogs)))
 
 	m.Handle("GET /api/update/check", s.auth(http.HandlerFunc(s.handleUpdateCheck)))
 	m.Handle("POST /api/update/apply", s.auth(http.HandlerFunc(s.handleUpdateApply)))
@@ -247,6 +250,7 @@ func (s *Server) routes() {
 	m.Handle("POST /api/security/firewall/disable", s.auth(http.HandlerFunc(s.handleFirewallDisable)))
 	m.Handle("POST /api/security/fail2ban/unban", s.auth(http.HandlerFunc(s.handleFail2banUnban)))
 	m.Handle("PUT /api/security/ssh", s.auth(http.HandlerFunc(s.handleSSHHardening)))
+	m.Handle("GET /api/logs", s.auth(http.HandlerFunc(s.handleLogs)))
 
 	m.HandleFunc("/", s.handleStatic)
 }

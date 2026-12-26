@@ -19,6 +19,7 @@ import * as server from "./js/pages/server.js";
 import * as notifications from "./js/pages/notifications.js";
 import * as security from "./js/pages/security.js";
 import * as logs from "./js/pages/logs.js";
+import * as users from "./js/pages/users.js";
 import * as activity from "./js/pages/activity.js";
 import * as settings from "./js/pages/settings.js";
 
@@ -37,6 +38,7 @@ const routes = {
   notifications: { title: "Notifications", renderer: notifications.render },
   security: { title: "Security", renderer: security.render },
   logs: { title: "Logs", renderer: logs.render },
+  users: { title: "Users", renderer: users.render },
   activity: { title: "Activity", renderer: activity.render },
   settings: { title: "Settings", renderer: settings.render },
 };
@@ -45,7 +47,7 @@ const navGroups = [
   { label: "Overview", items: [["dashboard", "Overview", "dashboard"]] },
   { label: "Hosting", items: [["websites", "Websites", "globe"], ["apps", "App store", "grid"], ["files", "Files", "folder"], ["domains", "Domains", "network"], ["dns", "DNS", "layers"], ["email", "Email", "mail"]] },
   { label: "Infrastructure", items: [["docker", "Docker", "box"], ["databases", "Databases", "database"], ["backups", "Backups", "archive"]] },
-  { label: "System", items: [["server", "Server", "server"], ["security", "Security", "shield"], ["logs", "Logs", "terminal"], ["notifications", "Notifications", "bell"], ["activity", "Activity", "activity"], ["settings", "Settings", "sliders"]] },
+  { label: "System", items: [["server", "Server", "server"], ["security", "Security", "shield"], ["logs", "Logs", "terminal"], ["users", "Users", "user"], ["notifications", "Notifications", "bell"], ["activity", "Activity", "activity"], ["settings", "Settings", "sliders"]] },
 ];
 
 const app = document.getElementById("app");
@@ -297,9 +299,16 @@ const quickLinks = [
   ["server", "Server", "server"],
 ];
 
+const ROLE_LABELS = { admin: "Administrator", operator: "Operator", viewer: "Viewer" };
+function roleLabel(role) { return ROLE_LABELS[String(role || "admin").toLowerCase()] || "Administrator"; }
+
 function sidebarHTML() {
   const u = state.user || {};
-  const groups = navGroups.map((g) => `<div class="nav-group"><div class="nav-label">${esc(g.label)}</div>${g.items.map(([key, label, ic]) => `<a class="nav-item" data-nav="${key}" href="#/${key}">${icon(ic)}<span>${esc(label)}</span></a>`).join("")}</div>`).join("");
+  const role = String(u.role || "admin").toLowerCase();
+  const groups = navGroups.map((g) => {
+    const items = g.items.filter(([key]) => key !== "users" || role === "admin");
+    return `<div class="nav-group"><div class="nav-label">${esc(g.label)}</div>${items.map(([key, label, ic]) => `<a class="nav-item" data-nav="${key}" href="#/${key}">${icon(ic)}<span>${esc(label)}</span></a>`).join("")}</div>`;
+  }).join("");
   const quick = quickLinks.map(([key, label, ic]) => `<a class="side-quick-item" data-nav="${key}" href="${key === "site-files" ? "#/files?root=site" : "#/" + key}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span></a>`).join("");
   return `<aside class="sidebar" id="sidebar" aria-label="Main navigation">
     <div class="sidebar-top">
@@ -319,7 +328,7 @@ function sidebarHTML() {
       <div class="side-note">${icon("shield")}<div>Every change is written to the audit log and applied through validated system tools.</div></div>
       <div class="side-user">
         <span class="avatar" id="side-avatar">${esc(initials(u.name || u.username))}</span>
-        <div class="side-user-info"><div class="side-user-name" id="side-user-name">${esc(u.name || u.username || "")}</div><div class="side-user-role">Administrator</div></div>
+        <div class="side-user-info"><div class="side-user-name" id="side-user-name">${esc(u.name || u.username || "")}</div><div class="side-user-role">${esc(roleLabel(u.role))}</div></div>
         <button type="button" class="side-logout" data-logout aria-label="Sign out" title="Sign out">${icon("logout")}</button>
       </div>
     </div>

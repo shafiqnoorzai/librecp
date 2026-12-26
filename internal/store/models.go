@@ -131,6 +131,18 @@ type Backup struct {
 	CreatedAt    int64  `json:"created_at"`
 }
 
+// APIToken is a bearer credential for automation. Only the SHA-256 hash is stored.
+type APIToken struct {
+	ID         int64  `json:"id"`
+	UserID     int64  `json:"user_id"`
+	Name       string `json:"name"`
+	Prefix     string `json:"prefix"`
+	TokenHash  string `json:"-"`
+	CreatedAt  int64  `json:"created_at"`
+	LastUsedAt int64  `json:"last_used_at"`
+	ExpiresAt  int64  `json:"expires_at"`
+}
+
 // BackupSchedule stores the single automatic-backup schedule (row id = 1).
 type BackupSchedule struct {
 	Enabled          bool   `json:"enabled"`

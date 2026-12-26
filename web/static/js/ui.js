@@ -455,6 +455,11 @@ const ACTION_LABELS = {
   "security.firewall": "Firewall",
   "security.ssh": "SSH hardening",
   "security.fail2ban": "Fail2ban",
+  "user.create": "Created user",
+  "user.update": "Updated user",
+  "user.delete": "Deleted user",
+  "token.create": "Created API token",
+  "token.delete": "Revoked API token",
   "auth.2fa": "Two-factor authentication",
   "notifications.update": "Updated alert settings",
   "notifications.test": "Sent test notification",
@@ -483,6 +488,8 @@ export function actionIcon(action) {
   if (action.startsWith("file.")) return "folder";
   if (action.startsWith("app.")) return "grid";
   if (action.startsWith("update.")) return "download";
+  if (action.startsWith("user.")) return "user";
+  if (action.startsWith("token.")) return "lock";
   if (action.startsWith("cache.")) return "trash";
   if (action.startsWith("service.")) return "wrench";
   return "activity";

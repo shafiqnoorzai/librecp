@@ -1,6 +1,7 @@
 package panel
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/base64"
 	"errors"
@@ -76,9 +77,23 @@ func (s *Server) sessionFromRequest(r *http.Request) *store.Session {
 // CSRF token.
 func (s *Server) auth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		// Bearer API token authentication (no cookie, no CSRF).
+		if sess, ok := s.sessionFromAPIToken(r); ok {
+			if allowed, msg := s.roleAllowed(r, sess.User.Role); !allowed {
+				writeError(w, http.StatusForbidden, msg)
+				return
+			}
+			ctx := context.WithValue(withSession(r.Context(), sess), tokenAuthKey, true)
+			next.ServeHTTP(w, r.WithContext(ctx))
+			return
+		}
 		sess := s.sessionFromRequest(r)
 		if sess == nil {
 			writeError(w, http.StatusUnauthorized, "Your session has expired. Sign in again.")
+			return
+		}
+		if allowed, msg := s.roleAllowed(r, sess.User.Role); !allowed {
+			writeError(w, http.StatusForbidden, msg)
 			return
 		}
 		if r.Method == http.MethodPost || r.Method == http.MethodPut || r.Method == http.MethodPatch || r.Method == http.MethodDelete {

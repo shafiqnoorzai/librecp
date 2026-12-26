@@ -1,6 +1,6 @@
 import { api, state } from "../runtime.js";
 import {
-  icon, esc, toast, setBusy, showFormError, hideFormError, bindCopyButtons, initials, openModal, showCredentials,
+  icon, esc, toast, setBusy, showFormError, hideFormError, bindCopyButtons, initials, openModal, showCredentials, confirmDialog, fmtDateTime,
 } from "../ui.js";
 
 const ENV_SNIPPET = `# /etc/vpsdeck/vpsdeck.env
@@ -30,8 +30,24 @@ function kvRows(s) {
   return rows.map(([k, v]) => `<div class="kv-row"><span class="kv-key">${esc(k)}</span><span class="kv-val">${esc(v)}</span></div>`).join("");
 }
 
+function tokensHTML(items) {
+  if (!items || items.length === 0) return `<p class="form-note">No API tokens yet. Tokens are shown once at creation and stored only as SHA-256 hashes.</p>`;
+  return `<div class="table-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="data">
+    <thead><tr><th>Name</th><th>Token prefix</th><th>Created</th><th>Last used</th><th>Expires</th><th class="right">Actions</th></tr></thead>
+    <tbody>${items.map((t) => `<tr>
+      <td><span class="cell-title">${esc(t.name)}</span></td>
+      <td><code class="mono">vpsd_${esc(t.prefix)}…</code></td>
+      <td><span class="muted nowrap">${esc(fmtDateTime(t.created_at))}</span></td>
+      <td><span class="muted nowrap">${t.last_used_at ? esc(fmtDateTime(t.last_used_at)) : "Never"}</span></td>
+      <td><span class="muted nowrap">${t.expires_at ? esc(fmtDateTime(t.expires_at)) : "Never"}</span></td>
+      <td><div class="row-actions"><button type="button" class="btn btn-sm btn-icon btn-ghost" data-token-delete="${t.id}" data-token-name="${esc(t.name)}" title="Revoke token" aria-label="Revoke token ${esc(t.name)}" style="color:var(--red)">${icon("trash")}</button></div></td>
+    </tr>`).join("")}</tbody>
+  </table></div>`;
+}
+
 export async function render(view) {
-  const [s, tfa] = await Promise.all([api("/settings"), api("/auth/2fa")]);
+  const [s, tfa, tokenData] = await Promise.all([api("/settings"), api("/auth/2fa"), api("/tokens")]);
+  const tokens = tokenData.items || [];
   const u = state.user || {};
   const theme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   view.innerHTML = `
@@ -79,6 +95,17 @@ export async function render(view) {
             <div class="row wrap" style="margin-top:12px;gap:8px">
               ${tfa.enabled ? `<button type="button" class="btn btn-sm" data-2fa-disable>${icon("shield")}Disable 2FA</button>` : `<button type="button" class="btn btn-sm btn-primary" data-2fa-setup>${icon("lock")}Set up 2FA</button>`}
             </div>
+          </div>
+        </section>
+
+        <section class="panel" id="tokens-panel">
+          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">API tokens</div><div class="panel-sub">Bearer tokens for automation and scripts — inherits your role (${esc((u.role || "admin").toLowerCase())})</div></div><span class="badge badge-mono">${tokens.length} token${tokens.length === 1 ? "" : "s"}</span></div>
+          <div class="panel-body">
+            <div class="row wrap" style="margin-bottom:12px;gap:8px">
+              <button type="button" class="btn btn-sm btn-primary" data-token-create>${icon("plus")}Create API token</button>
+              <span class="form-note">Send as <code>Authorization: Bearer vpsd_…</code>. Tokens never expire unless you set one, and can be revoked here at any time.</span>
+            </div>
+            ${tokensHTML(tokens)}
           </div>
         </section>
 
@@ -171,13 +198,73 @@ export async function render(view) {
     }
   });
 
-  // Two-factor authentication
-  view.addEventListener("click", async (e) => {
-    const btn = e.target.closest("button");
-    if (!btn) return;
-    if (btn.matches("[data-2fa-setup]")) await open2FASetup(view);
-    if (btn.matches("[data-2fa-disable]")) await open2FADisable(view);
+  // Two-factor authentication + API tokens (bind once per view; re-renders keep the same element)
+  if (!view.dataset.settingsActionsBound) {
+    view.dataset.settingsActionsBound = "1";
+    view.addEventListener("click", async (e) => {
+      const btn = e.target.closest("button");
+      if (!btn) return;
+      if (btn.matches("[data-2fa-setup]")) await open2FASetup(view);
+      if (btn.matches("[data-2fa-disable]")) await open2FADisable(view);
+      if (btn.matches("[data-token-create]")) openTokenCreate(view);
+      if (btn.matches("[data-token-delete]")) await deleteToken(view, btn.dataset.tokenDelete, btn.dataset.tokenName);
+    });
+  }
+}
+
+function openTokenCreate(view) {
+  const body = `<form id="token-form" novalidate>
+    <div class="form-error" id="token-error" role="alert"></div>
+    <div class="field"><label for="tok-name">Token name</label><input class="input" id="tok-name" maxlength="60" placeholder="e.g. deploy script, monitoring" autocomplete="off"><div class="hint">A label to recognise where this token is used.</div></div>
+    <div class="field"><label for="tok-expires">Expires</label><select class="input" id="tok-expires"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">1 year</option><option value="0">Never</option></select></div>
+  </form>`;
+  const m = openModal({
+    title: "Create API token",
+    sub: "The token is shown once; copy it before closing the next dialog",
+    body,
+    footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="tok-save">${icon("plus")}Create token</button>`,
   });
+  const err = m.bodyEl.querySelector("#token-error");
+  const save = m.footerEl.querySelector("#tok-save");
+  m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
+  setTimeout(() => m.bodyEl.querySelector("#tok-name").focus(), 60);
+  save.addEventListener("click", async () => {
+    hideFormError(err);
+    const name = m.bodyEl.querySelector("#tok-name").value.trim();
+    if (!name) { showFormError(err, "Enter a name for the token."); return; }
+    setBusy(save, true, "Creating…");
+    try {
+      const res = await api("/tokens", { method: "POST", body: { name, expires_days: Number(m.bodyEl.querySelector("#tok-expires").value) } });
+      m.close();
+      await render(view);
+      showCredentials({
+        title: "API token created",
+        sub: "Copy this token now — it will not be shown again.",
+        rows: [{ label: "Name", value: res.item?.name || name }, { label: "Token", value: res.token }],
+        note: "Use it as: Authorization: Bearer <token>. It has the same permissions as your account role and can be revoked in Settings.",
+      });
+    } catch (e) {
+      setBusy(save, false);
+      showFormError(err, e.message || "Could not create the token.");
+    }
+  });
+}
+
+async function deleteToken(view, id, name) {
+  const ok = await confirmDialog({
+    title: "Revoke API token?",
+    message: `Revoke <strong>${esc(name || "this token")}</strong>? Any script or integration using it will stop working immediately.`,
+    confirmText: "Revoke token",
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    const res = await api(`/tokens/${id}`, { method: "DELETE" });
+    toast(res.message || "API token revoked.");
+    await render(view);
+  } catch (e) {
+    toast(e.message || "Could not revoke token.", "error");
+  }
 }
 
 async function open2FASetup(view) {

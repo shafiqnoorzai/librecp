@@ -135,6 +135,13 @@ func (s *Server) routes() {
 	m.Handle("POST /api/auth/2fa/enable", s.auth(http.HandlerFunc(s.handleEnableTwoFactor)))
 	m.Handle("POST /api/auth/2fa/disable", s.auth(http.HandlerFunc(s.handleDisableTwoFactor)))
 	m.Handle("PUT /api/auth/profile", s.auth(http.HandlerFunc(s.handleProfile)))
+	m.Handle("GET /api/users", s.auth(http.HandlerFunc(s.handleListUsers)))
+	m.Handle("POST /api/users", s.auth(http.HandlerFunc(s.handleCreateUser)))
+	m.Handle("PUT /api/users/{id}", s.auth(http.HandlerFunc(s.handleUpdateUser)))
+	m.Handle("DELETE /api/users/{id}", s.auth(http.HandlerFunc(s.handleDeleteUser)))
+	m.Handle("GET /api/tokens", s.auth(http.HandlerFunc(s.handleListTokens)))
+	m.Handle("POST /api/tokens", s.auth(http.HandlerFunc(s.handleCreateToken)))
+	m.Handle("DELETE /api/tokens/{id}", s.auth(http.HandlerFunc(s.handleDeleteToken)))
 
 	m.Handle("GET /api/dashboard", s.auth(http.HandlerFunc(s.handleDashboard)))
 	m.Handle("GET /api/server", s.auth(http.HandlerFunc(s.handleServerPage)))

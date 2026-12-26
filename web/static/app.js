@@ -20,6 +20,7 @@ import * as notifications from "./js/pages/notifications.js";
 import * as security from "./js/pages/security.js";
 import * as logs from "./js/pages/logs.js";
 import * as users from "./js/pages/users.js";
+import * as cron from "./js/pages/cron.js";
 import * as activity from "./js/pages/activity.js";
 import * as settings from "./js/pages/settings.js";
 
@@ -39,6 +40,7 @@ const routes = {
   security: { title: "Security", renderer: security.render },
   logs: { title: "Logs", renderer: logs.render },
   users: { title: "Users", renderer: users.render },
+  cron: { title: "Cron", renderer: cron.render },
   activity: { title: "Activity", renderer: activity.render },
   settings: { title: "Settings", renderer: settings.render },
 };
@@ -47,7 +49,7 @@ const navGroups = [
   { label: "Overview", items: [["dashboard", "Overview", "dashboard"]] },
   { label: "Hosting", items: [["websites", "Websites", "globe"], ["apps", "App store", "grid"], ["files", "Files", "folder"], ["domains", "Domains", "network"], ["dns", "DNS", "layers"], ["email", "Email", "mail"]] },
   { label: "Infrastructure", items: [["docker", "Docker", "box"], ["databases", "Databases", "database"], ["backups", "Backups", "archive"]] },
-  { label: "System", items: [["server", "Server", "server"], ["security", "Security", "shield"], ["logs", "Logs", "terminal"], ["users", "Users", "user"], ["notifications", "Notifications", "bell"], ["activity", "Activity", "activity"], ["settings", "Settings", "sliders"]] },
+  { label: "System", items: [["server", "Server", "server"], ["security", "Security", "shield"], ["logs", "Logs", "terminal"], ["cron", "Cron", "clock"], ["users", "Users", "user"], ["notifications", "Notifications", "bell"], ["activity", "Activity", "activity"], ["settings", "Settings", "sliders"]] },
 ];
 
 const app = document.getElementById("app");

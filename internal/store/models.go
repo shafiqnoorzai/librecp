@@ -143,6 +143,28 @@ type APIToken struct {
 	ExpiresAt  int64  `json:"expires_at"`
 }
 
+// CronJob is one VPSDeck-managed cron entry written to /etc/cron.d.
+type CronJob struct {
+	ID        int64  `json:"id"`
+	Name      string `json:"name"`
+	Schedule  string `json:"schedule"`
+	Command   string `json:"command"`
+	Enabled   bool   `json:"enabled"`
+	CreatedAt int64  `json:"created_at"`
+	UpdatedAt int64  `json:"updated_at"`
+}
+
+// SitePHPSettings are per-website PHP directives written to .user.ini.
+type SitePHPSettings struct {
+	SiteID            int64  `json:"site_id"`
+	MemoryLimit       string `json:"memory_limit"`
+	UploadMaxFilesize string `json:"upload_max_filesize"`
+	PostMaxSize       string `json:"post_max_size"`
+	MaxExecutionTime  int    `json:"max_execution_time"`
+	DisplayErrors     string `json:"display_errors"`
+	UpdatedAt         int64  `json:"updated_at"`
+}
+
 // BackupSchedule stores the single automatic-backup schedule (row id = 1).
 type BackupSchedule struct {
 	Enabled          bool   `json:"enabled"`

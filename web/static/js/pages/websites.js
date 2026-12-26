@@ -60,6 +60,7 @@ function rowHTML(s) {
     <td><button type="button" class="status-toggle ${s.status === "active" ? "" : "off"}" data-toggle-site="${s.id}" title="${s.status === "active" ? "Click to disable" : "Click to enable"}"><span class="status-dot"></span>${s.status === "active" ? "Active" : "Disabled"}</button></td>
     <td><div class="row-actions">
       ${s.type !== "proxy" ? `<a class="btn btn-sm btn-icon btn-ghost" href="#/files?root=site-${s.id}" title="Browse site files" aria-label="Browse files for ${esc(s.domain)}">${icon("folder")}</a>` : ""}
+      ${s.type === "php" ? `<button type="button" class="btn btn-sm btn-icon btn-ghost" data-php-site="${s.id}" title="PHP settings (.user.ini)" aria-label="PHP settings for ${esc(s.domain)}">${icon("sliders")}</button>` : ""}
       <button type="button" class="btn btn-sm btn-icon btn-ghost" data-config-site="${s.id}" title="View Caddy config" aria-label="View Caddy config for ${esc(s.domain)}">${icon("code")}</button>
       <button type="button" class="btn btn-sm btn-icon btn-ghost" data-edit-site="${s.id}" title="Edit website" aria-label="Edit ${esc(s.domain)}">${icon("edit")}</button>
       <button type="button" class="btn btn-sm btn-icon btn-ghost" data-delete-site="${s.id}" title="Delete website" aria-label="Delete ${esc(s.domain)}" style="color:var(--red)">${icon("trash")}</button>
@@ -319,6 +320,7 @@ export async function render(view, query) {
     if (t.matches("[data-edit-site]")) { const s = item(t.dataset.editSite); if (s) openSiteModal(s); return; }
     if (t.matches("[data-delete-site]")) { const s = item(t.dataset.deleteSite); if (s) deleteSite(s); return; }
     if (t.matches("[data-config-site]")) { const s = item(t.dataset.configSite); if (s) showConfig(s); return; }
+    if (t.matches("[data-php-site]")) { const s = item(t.dataset.phpSite); if (s) openPHPSettings(s); return; }
     if (t.matches("[data-toggle-site]")) { const s = item(t.dataset.toggleSite); if (s) toggleSite(s); return; }
   });
 
@@ -327,4 +329,57 @@ export async function render(view, query) {
     history.replaceState(null, "", "#/websites");
     openSiteModal(null);
   }
+}
+
+async function openPHPSettings(site) {
+  let settings;
+  try {
+    settings = await api(`/sites/${site.id}/php-settings`);
+  } catch (err) {
+    toast(err.message || "Could not load PHP settings.", "error");
+    return;
+  }
+  const body = `<form id="php-settings-form" novalidate>
+    <div class="form-error" id="php-settings-error" role="alert"></div>
+    <div class="notice" style="margin-bottom:12px">${icon("info")}<div>Saved to a managed block in <code>${esc(site.root_path)}/.user.ini</code>. PHP-FPM picks up <code>.user.ini</code> changes within about 5 minutes. Existing non-managed lines in <code>.user.ini</code> are preserved.</div></div>
+    <div class="form-grid">
+      <div class="field"><label for="php-memory">memory_limit</label><input class="input mono" id="php-memory" value="${esc(settings.memory_limit)}" placeholder="256M" autocomplete="off" spellcheck="false"><div class="hint">e.g. 128M, 256M, 512M, 1G</div></div>
+      <div class="field"><label for="php-maxexec">max_execution_time (seconds)</label><input class="input mono" id="php-maxexec" type="number" min="1" max="3600" value="${esc(String(settings.max_execution_time))}"></div>
+      <div class="field"><label for="php-upload">upload_max_filesize</label><input class="input mono" id="php-upload" value="${esc(settings.upload_max_filesize)}" placeholder="64M" autocomplete="off" spellcheck="false"></div>
+      <div class="field"><label for="php-post">post_max_size</label><input class="input mono" id="php-post" value="${esc(settings.post_max_size)}" placeholder="64M" autocomplete="off" spellcheck="false"><div class="hint">Should be at least as large as upload_max_filesize.</div></div>
+      <div class="field"><label for="php-display">display_errors</label><select class="input" id="php-display"><option value="Off" ${settings.display_errors !== "On" ? "selected" : ""}>Off (recommended)</option><option value="On" ${settings.display_errors === "On" ? "selected" : ""}>On (debugging only)</option></select></div>
+    </div>
+  </form>`;
+  const m = openModal({
+    title: `PHP settings · ${site.name || site.domain}`,
+    sub: `${site.domain} · ${site.php_version ? "PHP " + site.php_version : "PHP"}`,
+    size: "wide",
+    body,
+    footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="php-settings-save">${icon("save")}Save PHP settings</button>`,
+  });
+  const q = (sel) => m.bodyEl.querySelector(sel);
+  const err = q("#php-settings-error");
+  const save = m.footerEl.querySelector("#php-settings-save");
+  m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
+  save.addEventListener("click", async () => {
+    hideFormError(err);
+    const payload = {
+      memory_limit: q("#php-memory").value.trim(),
+      upload_max_filesize: q("#php-upload").value.trim(),
+      post_max_size: q("#php-post").value.trim(),
+      max_execution_time: Number(q("#php-maxexec").value),
+      display_errors: q("#php-display").value,
+    };
+    if (!payload.memory_limit || !payload.upload_max_filesize || !payload.post_max_size) { showFormError(err, "Fill in all size limits."); return; }
+    if (!Number.isInteger(payload.max_execution_time) || payload.max_execution_time < 1) { showFormError(err, "max_execution_time must be a positive whole number."); return; }
+    setBusy(save, true, "Saving…");
+    try {
+      const res = await api(`/sites/${site.id}/php-settings`, { method: "PUT", body: payload });
+      m.close();
+      toast(res.message || "PHP settings saved.");
+    } catch (e) {
+      setBusy(save, false);
+      showFormError(err, e.message || "Could not save PHP settings.");
+    }
+  });
 }

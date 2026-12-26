@@ -183,6 +183,24 @@ func (s *Store) migrate() error {
 			last_used_at INTEGER NOT NULL DEFAULT 0,
 			expires_at INTEGER NOT NULL DEFAULT 0
 		)`,
+		`CREATE TABLE IF NOT EXISTS cron_jobs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			schedule TEXT NOT NULL,
+			command TEXT NOT NULL,
+			enabled INTEGER NOT NULL DEFAULT 1,
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS site_php_settings (
+			site_id INTEGER PRIMARY KEY,
+			memory_limit TEXT NOT NULL DEFAULT '128M',
+			upload_max_filesize TEXT NOT NULL DEFAULT '64M',
+			post_max_size TEXT NOT NULL DEFAULT '64M',
+			max_execution_time INTEGER NOT NULL DEFAULT 30,
+			display_errors TEXT NOT NULL DEFAULT 'Off',
+			updated_at INTEGER NOT NULL
+		)`,
 		`CREATE TABLE IF NOT EXISTS backup_schedule (
 			id INTEGER PRIMARY KEY CHECK (id = 1),
 			enabled INTEGER NOT NULL DEFAULT 0,

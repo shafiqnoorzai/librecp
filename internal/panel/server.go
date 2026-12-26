@@ -14,6 +14,7 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"os"
 	"path"
 	"regexp"
 	"strings"
@@ -64,6 +65,7 @@ type Server struct {
 	backupRunMu sync.Mutex
 	backupBusy  atomic.Bool
 	clock       func() time.Time
+	cronFile    string
 
 	twofaMu         sync.Mutex
 	twofaChallenges map[string]twoFactorChallenge
@@ -106,6 +108,12 @@ func New(cfg config.Config, st *store.Store, runner system.Runner, metrics *syst
 		notifyTelegram: integrations.SendTelegram,
 		telegramAPIURL: "https://api.telegram.org",
 		notifyUsage:    system.SystemUsage,
+		cronFile: func() string {
+			if v := strings.TrimSpace(os.Getenv("VPSDECK_CRON_FILE")); v != "" {
+				return v
+			}
+			return defaultCronFile
+		}(),
 	}
 	s.notifyServices = func(ctx context.Context) []system.Service { return system.Services(ctx, s.runner) }
 	s.caddy = &integrations.Caddy{Bin: cfg.CaddyBin, Caddyfile: cfg.Caddyfile, SitesDir: cfg.CaddySitesDir, DataDir: cfg.DataDir, DryRun: cfg.DryRun, Runner: runner}
@@ -154,6 +162,12 @@ func (s *Server) routes() {
 	m.Handle("PUT /api/sites/{id}", s.auth(http.HandlerFunc(s.handleUpdateSite)))
 	m.Handle("DELETE /api/sites/{id}", s.auth(http.HandlerFunc(s.handleDeleteSite)))
 	m.Handle("GET /api/sites/{id}/config", s.auth(http.HandlerFunc(s.handleSiteConfig)))
+	m.Handle("GET /api/sites/{id}/php-settings", s.auth(http.HandlerFunc(s.handleGetPHPSettings)))
+	m.Handle("PUT /api/sites/{id}/php-settings", s.auth(http.HandlerFunc(s.handleUpdatePHPSettings)))
+	m.Handle("GET /api/cron", s.auth(http.HandlerFunc(s.handleListCron)))
+	m.Handle("POST /api/cron", s.auth(http.HandlerFunc(s.handleCreateCron)))
+	m.Handle("PUT /api/cron/{id}", s.auth(http.HandlerFunc(s.handleUpdateCron)))
+	m.Handle("DELETE /api/cron/{id}", s.auth(http.HandlerFunc(s.handleDeleteCron)))
 	m.Handle("POST /api/sites/apply", s.auth(http.HandlerFunc(s.handleApplySites)))
 	m.Handle("GET /api/php", s.auth(http.HandlerFunc(s.handlePHPInfo)))
 

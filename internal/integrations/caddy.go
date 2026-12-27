@@ -91,12 +91,44 @@ func (c *Caddy) RenderSite(site store.Site) string {
 		}
 		b.WriteString("\tfile_server\n")
 	}
+	// Per-site edge controls: redirects, HSTS/custom headers and static caching.
+	for i, r := range site.Edge.Redirects {
+		from := strings.TrimSpace(r.From)
+		to := strings.TrimSpace(r.To)
+		if from == "" || to == "" {
+			continue
+		}
+		status := r.Status
+		if status == 0 {
+			status = 301
+		}
+		fmt.Fprintf(&b, "\t@vpsdeck_redir_%d path %s\n", i, from)
+		fmt.Fprintf(&b, "\tredir @vpsdeck_redir_%d %s %d\n", i, to, status)
+	}
 	b.WriteString("\theader {\n")
 	b.WriteString("\t\tX-Content-Type-Options \"nosniff\"\n")
 	b.WriteString("\t\tX-Frame-Options \"SAMEORIGIN\"\n")
 	b.WriteString("\t\tReferrer-Policy \"strict-origin-when-cross-origin\"\n")
 	b.WriteString("\t\t-Server\n")
+	if site.Edge.HSTS && site.TLSMode != "off" {
+		hsts := "max-age=31536000"
+		if site.Edge.HSTSSubdomains {
+			hsts += "; includeSubDomains"
+		}
+		fmt.Fprintf(&b, "\t\tStrict-Transport-Security %s\n", strconv.Quote(hsts))
+	}
+	for _, h := range site.Edge.CustomHeaders {
+		name := strings.TrimSpace(h.Name)
+		if name == "" {
+			continue
+		}
+		fmt.Fprintf(&b, "\t\t%s %s\n", name, strconv.Quote(strings.TrimSpace(h.Value)))
+	}
 	b.WriteString("\t}\n")
+	if site.Edge.StaticCacheTTL > 0 {
+		b.WriteString("\t@vpsdeck_static path *.css *.js *.mjs *.png *.jpg *.jpeg *.gif *.svg *.ico *.webp *.avif *.woff *.woff2 *.ttf *.otf *.mp4 *.webm *.mp3 *.pdf\n")
+		fmt.Fprintf(&b, "\theader @vpsdeck_static Cache-Control \"public, max-age=%d\"\n", site.Edge.StaticCacheTTL)
+	}
 	b.WriteString("}\n")
 	return b.String()
 }

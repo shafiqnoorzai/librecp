@@ -61,6 +61,7 @@ function rowHTML(s) {
     <td><div class="row-actions">
       ${s.type !== "proxy" ? `<a class="btn btn-sm btn-icon btn-ghost" href="#/files?root=site-${s.id}" title="Browse site files" aria-label="Browse files for ${esc(s.domain)}">${icon("folder")}</a><button type="button" class="btn btn-sm btn-icon btn-ghost" data-git-site="${s.id}" title="Git deploy" aria-label="Git deploy for ${esc(s.domain)}">${icon("terminal")}</button>` : ""}
       ${s.type === "php" ? `<button type="button" class="btn btn-sm btn-icon btn-ghost" data-php-site="${s.id}" title="PHP settings (.user.ini)" aria-label="PHP settings for ${esc(s.domain)}">${icon("sliders")}</button>` : ""}
+      <button type="button" class="btn btn-sm btn-icon btn-ghost" data-edge-site="${s.id}" title="Edge settings (redirects, headers, caching)" aria-label="Edge settings for ${esc(s.domain)}">${icon("shield")}</button>
       <button type="button" class="btn btn-sm btn-icon btn-ghost" data-dns-site="${s.id}" title="DNS check" aria-label="DNS check for ${esc(s.domain)}">${icon("search")}</button>
       <button type="button" class="btn btn-sm btn-icon btn-ghost" data-config-site="${s.id}" title="View Caddy config" aria-label="View Caddy config for ${esc(s.domain)}">${icon("code")}</button>
       <button type="button" class="btn btn-sm btn-icon btn-ghost" data-edit-site="${s.id}" title="Edit website" aria-label="Edit ${esc(s.domain)}">${icon("edit")}</button>
@@ -323,6 +324,7 @@ export async function render(view, query) {
     if (t.matches("[data-config-site]")) { const s = item(t.dataset.configSite); if (s) showConfig(s); return; }
     if (t.matches("[data-php-site]")) { const s = item(t.dataset.phpSite); if (s) openPHPSettings(s); return; }
     if (t.matches("[data-git-site]")) { const s = item(t.dataset.gitSite); if (s) openGitDeploy(s); return; }
+    if (t.matches("[data-edge-site]")) { const s = item(t.dataset.edgeSite); if (s) openEdgeSettings(s); return; }
     if (t.matches("[data-dns-site]")) { const s = item(t.dataset.dnsSite); if (s) openDNSCheck(s); return; }
     if (t.matches("[data-toggle-site]")) { const s = item(t.dataset.toggleSite); if (s) toggleSite(s); return; }
   });
@@ -501,6 +503,137 @@ async function openGitDeploy(site) {
       m.close();
       openGitDeploy(site);
     } catch (ex) { setBusy(btn, false); showFormError(relErr, ex.message || "Rollback failed."); }
+  });
+}
+
+const EDGE_CACHE_OPTIONS = [[0, "Off — no Cache-Control header added"], [3600, "1 hour"], [86400, "1 day"], [604800, "7 days"], [2592000, "30 days"], [31536000, "1 year"]];
+
+function edgeHeaderRowHTML(h, i) {
+  return `<div class="row wrap" data-hi="${i}" style="gap:8px;margin-bottom:8px;align-items:flex-end">
+    <div class="field" style="flex:1 1 200px;margin:0"><label>Header name</label><input class="input mono" data-hfield="name" value="${esc(h.name || "")}" placeholder="X-Robots-Tag" autocomplete="off" spellcheck="false"></div>
+    <div class="field" style="flex:2 1 260px;margin:0"><label>Value</label><input class="input mono" data-hfield="value" value="${esc(h.value || "")}" placeholder="noindex" autocomplete="off" spellcheck="false"></div>
+    <button type="button" class="btn btn-sm btn-icon btn-ghost" data-hremove="${i}" title="Remove header" aria-label="Remove header" style="color:var(--red)">${icon("trash")}</button>
+  </div>`;
+}
+
+function edgeRedirectRowHTML(r, i) {
+  const opts = [[301, "301 Permanent"], [302, "302 Found"], [307, "307 Temporary"], [308, "308 Permanent"]];
+  const current = Number(r.status || 301);
+  return `<div class="row wrap" data-ri="${i}" style="gap:8px;margin-bottom:8px;align-items:flex-end">
+    <div class="field" style="flex:1 1 170px;margin:0"><label>From path</label><input class="input mono" data-rfield="from" value="${esc(r.from || "")}" placeholder="/old or /old/*" autocomplete="off" spellcheck="false"></div>
+    <div class="field" style="flex:1.5 1 230px;margin:0"><label>To (path or URL)</label><input class="input mono" data-rfield="to" value="${esc(r.to || "")}" placeholder="/new or https://example.com/new" autocomplete="off" spellcheck="false"></div>
+    <div class="field" style="flex:0 0 150px;margin:0"><label>Type</label><select class="input" data-rfield="status">${opts.map(([v, l]) => `<option value="${v}" ${current === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+    <button type="button" class="btn btn-sm btn-icon btn-ghost" data-rremove="${i}" title="Remove redirect" aria-label="Remove redirect" style="color:var(--red)">${icon("trash")}</button>
+  </div>`;
+}
+
+async function openEdgeSettings(site) {
+  let res;
+  try {
+    res = await api(`/sites/${site.id}/edge`);
+  } catch (err) {
+    toast(err.message || "Could not load edge settings.", "error");
+    return;
+  }
+  const e = res.edge || {};
+  const redirects = (e.redirects || []).map((r) => ({ from: r.from || "", to: r.to || "", status: Number(r.status) || 301 }));
+  const headers = (e.custom_headers || []).map((h) => ({ name: h.name || "", value: h.value || "" }));
+  const tlsOff = (site.tls_mode || "auto") === "off";
+  const ttl = Number(e.static_cache_ttl || 0);
+  const cacheOpts = EDGE_CACHE_OPTIONS.slice();
+  if (ttl > 0 && !cacheOpts.some(([v]) => v === ttl)) cacheOpts.push([ttl, `${ttl} seconds`]);
+  const body = `<form id="edge-form" novalidate>
+    <div class="form-error" id="edge-error" role="alert"></div>
+    <div class="panel-title" style="font-size:14px;margin-bottom:6px">Security headers</div>
+    <div class="stack" style="gap:8px;margin-bottom:16px">
+      <label class="check"><input type="checkbox" id="eg-hsts" ${e.hsts ? "checked" : ""} ${tlsOff ? "disabled" : ""}><span class="check-text"><span>HTTP Strict Transport Security (HSTS)</span><span class="check-sub">Sends <code>Strict-Transport-Security: max-age=31536000</code> — tells browsers to always use HTTPS for ${esc(site.domain)}.</span></span></label>
+      <label class="check" id="eg-hsts-sub-row"><input type="checkbox" id="eg-hsts-sub" ${e.hsts_subdomains ? "checked" : ""} ${tlsOff || !e.hsts ? "disabled" : ""}><span class="check-text"><span>includeSubDomains</span><span class="check-sub">Also applies to every subdomain of ${esc(site.domain)}.</span></span></label>
+      ${tlsOff ? `<p class="form-note">HSTS needs HTTPS — this website's TLS mode is Off. Turn TLS on first.</p>` : ""}
+    </div>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div class="panel-title" style="font-size:14px">Custom response headers</div>
+      <button type="button" class="btn btn-sm" id="eg-add-header">${icon("plus")}Add header</button>
+    </div>
+    <div id="eg-headers" style="margin-bottom:16px"></div>
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div class="panel-title" style="font-size:14px">Redirects</div>
+      <button type="button" class="btn btn-sm" id="eg-add-redirect">${icon("plus")}Add redirect</button>
+    </div>
+    <div id="eg-redirects" style="margin-bottom:16px"></div>
+    <div class="field" style="max-width:340px">
+      <label for="eg-cache">Static asset caching</label>
+      <select class="input" id="eg-cache">${cacheOpts.map(([v, l]) => `<option value="${v}" ${ttl === v ? "selected" : ""}>${esc(l)}</option>`).join("")}</select>
+      <div class="hint">Adds <code>Cache-Control: public, max-age=…</code> to CSS, JS, images, fonts, media and PDF files. Pages and API responses are not cached.</div>
+    </div>
+  </form>`;
+  const m = openModal({
+    title: `Edge settings · ${site.name || site.domain}`,
+    sub: `${site.domain} · redirects, security headers and static caching`,
+    size: "wide",
+    body,
+    footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="edge-save">${icon("save")}Save edge settings</button>`,
+  });
+  const q = (sel) => m.bodyEl.querySelector(sel);
+  const err = q("#edge-error");
+  const renderHeaders = () => {
+    q("#eg-headers").innerHTML = headers.length ? headers.map(edgeHeaderRowHTML).join("") : `<p class="form-note">No custom headers. Defaults already send X-Content-Type-Options, X-Frame-Options and Referrer-Policy and hide the Server header.</p>`;
+  };
+  const renderRedirects = () => {
+    q("#eg-redirects").innerHTML = redirects.length ? redirects.map(edgeRedirectRowHTML).join("") : `<p class="form-note">No redirects. <code>/old</code> matches that path exactly; <code>/old/*</code> matches everything under it.</p>`;
+  };
+  renderHeaders();
+  renderRedirects();
+  const onHeaderField = (ev) => {
+    const row = ev.target.closest("[data-hi]");
+    if (!row || !ev.target.dataset.hfield) return;
+    headers[Number(row.dataset.hi)][ev.target.dataset.hfield] = ev.target.value;
+  };
+  q("#eg-headers").addEventListener("input", onHeaderField);
+  q("#eg-headers").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-hremove]");
+    if (!btn) return;
+    headers.splice(Number(btn.dataset.hremove), 1);
+    renderHeaders();
+  });
+  const onRedirectField = (ev) => {
+    const row = ev.target.closest("[data-ri]");
+    if (!row || !ev.target.dataset.rfield) return;
+    const field = ev.target.dataset.rfield;
+    const i = Number(row.dataset.ri);
+    redirects[i][field] = field === "status" ? Number(ev.target.value) : ev.target.value;
+  };
+  q("#eg-redirects").addEventListener("input", onRedirectField);
+  q("#eg-redirects").addEventListener("change", onRedirectField);
+  q("#eg-redirects").addEventListener("click", (ev) => {
+    const btn = ev.target.closest("[data-rremove]");
+    if (!btn) return;
+    redirects.splice(Number(btn.dataset.rremove), 1);
+    renderRedirects();
+  });
+  q("#eg-add-header").addEventListener("click", () => { headers.push({ name: "", value: "" }); renderHeaders(); const rows = m.bodyEl.querySelectorAll("#eg-headers [data-hi]"); const last = rows[rows.length - 1]; if (last) last.querySelector("input").focus(); });
+  q("#eg-add-redirect").addEventListener("click", () => { redirects.push({ from: "", to: "", status: 301 }); renderRedirects(); const rows = m.bodyEl.querySelectorAll("#eg-redirects [data-ri]"); const last = rows[rows.length - 1]; if (last) last.querySelector("input").focus(); });
+  q("#eg-hsts").addEventListener("change", () => { q("#eg-hsts-sub").disabled = tlsOff || !q("#eg-hsts").checked; });
+  m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
+  const save = m.footerEl.querySelector("#edge-save");
+  save.addEventListener("click", async () => {
+    hideFormError(err);
+    const payload = {
+      hsts: q("#eg-hsts").checked,
+      hsts_subdomains: q("#eg-hsts-sub").checked,
+      redirects: redirects.filter((r) => r.from.trim() || r.to.trim()),
+      custom_headers: headers.filter((h) => h.name.trim() || h.value.trim()),
+      static_cache_ttl: Number(q("#eg-cache").value) || 0,
+    };
+    setBusy(save, true, "Saving and reloading…");
+    try {
+      const out = await api(`/sites/${site.id}/edge`, { method: "PUT", body: payload });
+      m.close();
+      toast(out.message || "Edge settings saved.", out.apply && out.apply.applied ? "success" : "warn");
+      await reload();
+    } catch (ex) {
+      setBusy(save, false);
+      showFormError(err, ex.message);
+    }
   });
 }
 

@@ -70,20 +70,43 @@ type DNSRecord struct {
 
 // Site is a website served by Caddy.
 type Site struct {
-	ID         int64  `json:"id"`
-	Name       string `json:"name"`
-	Domain     string `json:"domain"`
-	Aliases    string `json:"aliases"`
-	Type       string `json:"type"` // static, php, proxy
-	RootPath   string `json:"root_path"`
-	Upstream   string `json:"upstream"`
-	PHPVersion string `json:"php_version"`
-	TLSMode    string `json:"tls_mode"` // auto, internal, custom, off
-	CertFile   string `json:"cert_file"`
-	KeyFile    string `json:"key_file"`
-	Status     string `json:"status"` // active, disabled
-	CreatedAt  int64  `json:"created_at"`
-	UpdatedAt  int64  `json:"updated_at"`
+	ID         int64    `json:"id"`
+	Name       string   `json:"name"`
+	Domain     string   `json:"domain"`
+	Aliases    string   `json:"aliases"`
+	Type       string   `json:"type"` // static, php, proxy
+	RootPath   string   `json:"root_path"`
+	Upstream   string   `json:"upstream"`
+	PHPVersion string   `json:"php_version"`
+	TLSMode    string   `json:"tls_mode"` // auto, internal, custom, off
+	CertFile   string   `json:"cert_file"`
+	KeyFile    string   `json:"key_file"`
+	Status     string   `json:"status"` // active, disabled
+	CreatedAt  int64    `json:"created_at"`
+	UpdatedAt  int64    `json:"updated_at"`
+	Edge       SiteEdge `json:"edge"`
+}
+
+// SiteEdge holds per-website edge controls rendered into the Caddy block.
+type SiteEdge struct {
+	HSTS           bool           `json:"hsts"`
+	HSTSSubdomains bool           `json:"hsts_subdomains"`
+	Redirects      []SiteRedirect `json:"redirects"`
+	CustomHeaders  []SiteHeader   `json:"custom_headers"`
+	StaticCacheTTL int            `json:"static_cache_ttl"`
+}
+
+// SiteRedirect is one path redirect rule.
+type SiteRedirect struct {
+	From   string `json:"from"`
+	To     string `json:"to"`
+	Status int    `json:"status"`
+}
+
+// SiteHeader is one custom response header.
+type SiteHeader struct {
+	Name  string `json:"name"`
+	Value string `json:"value"`
 }
 
 // MailDomain is a domain handled by the bundled Docker Mailserver stack.

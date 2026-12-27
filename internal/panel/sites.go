@@ -313,6 +313,7 @@ func (s *Server) handleUpdateSite(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	updated.CreatedAt = old.CreatedAt
+	updated.Edge = old.Edge
 	if err := ensureSiteRoot(updated, false); err != nil {
 		s.fail(w, http.StatusInternalServerError, err.Error())
 		return

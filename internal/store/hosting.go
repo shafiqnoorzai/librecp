@@ -2,7 +2,9 @@ package store
 
 import (
 	"database/sql"
+	"encoding/json"
 	"errors"
+	"strings"
 )
 
 // ---------- Domains ----------
@@ -154,16 +156,68 @@ func (s *Store) DNSRecordExists(domainID int64, name, typ, content string) (bool
 
 // ---------- Sites ----------
 
+const siteSelect = `SELECT id,name,domain,aliases,type,root_path,upstream,php_version,tls_mode,cert_file,key_file,status,hsts,hsts_subdomains,redirects,custom_headers,static_cache_ttl,created_at,updated_at FROM sites`
+
+func decodeSiteEdge(hsts, hstsSub bool, redirectsRaw, headersRaw string, ttl int) SiteEdge {
+	e := SiteEdge{HSTS: hsts, HSTSSubdomains: hstsSub, StaticCacheTTL: ttl, Redirects: []SiteRedirect{}, CustomHeaders: []SiteHeader{}}
+	if strings.TrimSpace(redirectsRaw) != "" {
+		_ = json.Unmarshal([]byte(redirectsRaw), &e.Redirects)
+	}
+	if strings.TrimSpace(headersRaw) != "" {
+		_ = json.Unmarshal([]byte(headersRaw), &e.CustomHeaders)
+	}
+	if e.Redirects == nil {
+		e.Redirects = []SiteRedirect{}
+	}
+	if e.CustomHeaders == nil {
+		e.CustomHeaders = []SiteHeader{}
+	}
+	return e
+}
+
+func siteEdgeColumns(e SiteEdge) (hsts, hstsSub int, redirectsRaw, headersRaw string, ttl int) {
+	if e.HSTS {
+		hsts = 1
+	}
+	if e.HSTSSubdomains {
+		hstsSub = 1
+	}
+	red := e.Redirects
+	if red == nil {
+		red = []SiteRedirect{}
+	}
+	hdrs := e.CustomHeaders
+	if hdrs == nil {
+		hdrs = []SiteHeader{}
+	}
+	rb, _ := json.Marshal(red)
+	hb, _ := json.Marshal(hdrs)
+	return hsts, hstsSub, string(rb), string(hb), e.StaticCacheTTL
+}
+
+func scanSite(row interface{ Scan(...any) error }) (Site, error) {
+	var x Site
+	var hsts, hstsSub int
+	var redirectsRaw, headersRaw string
+	err := row.Scan(&x.ID, &x.Name, &x.Domain, &x.Aliases, &x.Type, &x.RootPath, &x.Upstream, &x.PHPVersion, &x.TLSMode, &x.CertFile, &x.KeyFile, &x.Status,
+		&hsts, &hstsSub, &redirectsRaw, &headersRaw, &x.Edge.StaticCacheTTL, &x.CreatedAt, &x.UpdatedAt)
+	if err != nil {
+		return x, err
+	}
+	x.Edge = decodeSiteEdge(hsts != 0, hstsSub != 0, redirectsRaw, headersRaw, x.Edge.StaticCacheTTL)
+	return x, nil
+}
+
 func (s *Store) ListSites() ([]Site, error) {
-	rows, err := s.db.Query(`SELECT id,name,domain,aliases,type,root_path,upstream,php_version,tls_mode,cert_file,key_file,status,created_at,updated_at FROM sites ORDER BY domain`)
+	rows, err := s.db.Query(siteSelect + ` ORDER BY domain`)
 	if err != nil {
 		return nil, err
 	}
 	defer rows.Close()
 	out := []Site{}
 	for rows.Next() {
-		var x Site
-		if err := rows.Scan(&x.ID, &x.Name, &x.Domain, &x.Aliases, &x.Type, &x.RootPath, &x.Upstream, &x.PHPVersion, &x.TLSMode, &x.CertFile, &x.KeyFile, &x.Status, &x.CreatedAt, &x.UpdatedAt); err != nil {
+		x, err := scanSite(rows)
+		if err != nil {
 			return nil, err
 		}
 		out = append(out, x)
@@ -172,29 +226,29 @@ func (s *Store) ListSites() ([]Site, error) {
 }
 
 func (s *Store) SiteByID(id int64) (Site, error) {
-	var x Site
-	err := s.db.QueryRow(`SELECT id,name,domain,aliases,type,root_path,upstream,php_version,tls_mode,cert_file,key_file,status,created_at,updated_at FROM sites WHERE id = ?`, id).
-		Scan(&x.ID, &x.Name, &x.Domain, &x.Aliases, &x.Type, &x.RootPath, &x.Upstream, &x.PHPVersion, &x.TLSMode, &x.CertFile, &x.KeyFile, &x.Status, &x.CreatedAt, &x.UpdatedAt)
-	return x, err
+	return scanSite(s.db.QueryRow(siteSelect+` WHERE id = ?`, id))
 }
 
 func (s *Store) CreateSite(x Site) (Site, error) {
 	ts := now()
-	res, err := s.db.Exec(`INSERT INTO sites(name,domain,aliases,type,root_path,upstream,php_version,tls_mode,cert_file,key_file,status,created_at,updated_at)
-		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-		x.Name, x.Domain, x.Aliases, x.Type, x.RootPath, x.Upstream, x.PHPVersion, x.TLSMode, x.CertFile, x.KeyFile, x.Status, ts, ts)
+	hsts, sub, red, hdr, ttl := siteEdgeColumns(x.Edge)
+	res, err := s.db.Exec(`INSERT INTO sites(name,domain,aliases,type,root_path,upstream,php_version,tls_mode,cert_file,key_file,status,hsts,hsts_subdomains,redirects,custom_headers,static_cache_ttl,created_at,updated_at)
+		VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+		x.Name, x.Domain, x.Aliases, x.Type, x.RootPath, x.Upstream, x.PHPVersion, x.TLSMode, x.CertFile, x.KeyFile, x.Status, hsts, sub, red, hdr, ttl, ts, ts)
 	if err != nil {
 		return Site{}, err
 	}
 	x.ID, _ = res.LastInsertId()
 	x.CreatedAt, x.UpdatedAt = ts, ts
+	x.Edge = decodeSiteEdge(hsts != 0, sub != 0, red, hdr, ttl)
 	return x, nil
 }
 
 func (s *Store) UpdateSite(x Site) error {
 	ts := now()
-	res, err := s.db.Exec(`UPDATE sites SET name=?,domain=?,aliases=?,type=?,root_path=?,upstream=?,php_version=?,tls_mode=?,cert_file=?,key_file=?,status=?,updated_at=? WHERE id=?`,
-		x.Name, x.Domain, x.Aliases, x.Type, x.RootPath, x.Upstream, x.PHPVersion, x.TLSMode, x.CertFile, x.KeyFile, x.Status, ts, x.ID)
+	hsts, sub, red, hdr, ttl := siteEdgeColumns(x.Edge)
+	res, err := s.db.Exec(`UPDATE sites SET name=?,domain=?,aliases=?,type=?,root_path=?,upstream=?,php_version=?,tls_mode=?,cert_file=?,key_file=?,status=?,hsts=?,hsts_subdomains=?,redirects=?,custom_headers=?,static_cache_ttl=?,updated_at=? WHERE id=?`,
+		x.Name, x.Domain, x.Aliases, x.Type, x.RootPath, x.Upstream, x.PHPVersion, x.TLSMode, x.CertFile, x.KeyFile, x.Status, hsts, sub, red, hdr, ttl, ts, x.ID)
 	if err != nil {
 		return err
 	}

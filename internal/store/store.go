@@ -132,6 +132,11 @@ func (s *Store) migrate() error {
 			cert_file TEXT NOT NULL DEFAULT '',
 			key_file TEXT NOT NULL DEFAULT '',
 			status TEXT NOT NULL DEFAULT 'active',
+			hsts INTEGER NOT NULL DEFAULT 0,
+			hsts_subdomains INTEGER NOT NULL DEFAULT 0,
+			redirects TEXT NOT NULL DEFAULT '[]',
+			custom_headers TEXT NOT NULL DEFAULT '[]',
+			static_cache_ttl INTEGER NOT NULL DEFAULT 0,
 			created_at INTEGER NOT NULL,
 			updated_at INTEGER NOT NULL
 		)`,
@@ -318,6 +323,18 @@ func (s *Store) migrate() error {
 	}
 	if err := s.ensureColumn("api_tokens", "scopes", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return fmt.Errorf("migrate api_tokens.scopes: %w", err)
+	}
+	// Additive migration for per-site edge controls (0.39.0).
+	for _, col := range [][2]string{
+		{"hsts", "INTEGER NOT NULL DEFAULT 0"},
+		{"hsts_subdomains", "INTEGER NOT NULL DEFAULT 0"},
+		{"redirects", "TEXT NOT NULL DEFAULT '[]'"},
+		{"custom_headers", "TEXT NOT NULL DEFAULT '[]'"},
+		{"static_cache_ttl", "INTEGER NOT NULL DEFAULT 0"},
+	} {
+		if err := s.ensureColumn("sites", col[0], col[1]); err != nil {
+			return fmt.Errorf("migrate sites.%s: %w", col[0], err)
+		}
 	}
 	// Legacy DNS links default to unowned (0) so existing records are never deleted.
 	if err := s.ensureColumn("cloudflare_dns_records", "created_by_vpsdeck", "INTEGER NOT NULL DEFAULT 0"); err != nil {

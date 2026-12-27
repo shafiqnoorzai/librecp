@@ -75,6 +75,7 @@ flowchart LR
 - TLS modes: `auto` (Caddy/Let's Encrypt), `internal` (`tls internal`), `custom` (`tls <cert> <key>`), `off` (`http://` addresses).
 - Document roots must be inside `VPSDECK_WEB_ROOT` unless `VPSDECK_ALLOW_EXTERNAL_ROOTS=1`. New static/PHP roots get a starter `index.html`.
 - A duplicate domain or overlapping alias returns `409 Conflict`; a newly added site is rolled back if Caddy rejects the generated config.
+- **Per-site edge controls (0.39.0):** `store.Site.Edge` (`hsts`, `hsts_subdomains`, `redirects`, `custom_headers`, `static_cache_ttl`; columns on `sites`, additive migration) is rendered by `Caddy.RenderSite`: redirects become `@vpsdeck_redir_<n> path <from>` + `redir` lines, HSTS (only when TLS is not off) and custom headers join the `header` block, and a `@vpsdeck_static` path matcher gets `Cache-Control: public, max-age=<ttl>`. `panel/site_edge.go` validates inputs (path/URL rules, status codes, header names/values, TTL bounds, HSTS requires TLS) and exposes `GET/PUT /api/sites/{id}/edge`; the PUT saves, syncs Caddy, and restores the old settings + re-syncs on failure (audit `site.edge`). UI: the shield button in Websites opens the edge modal.
 
 ### App store
 

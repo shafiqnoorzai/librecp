@@ -175,6 +175,8 @@ func (s *Server) routes() {
 	m.Handle("GET /api/sites/{id}/dns-check", s.auth(http.HandlerFunc(s.handleSiteDNSCheck)))
 	m.Handle("GET /api/sites/{id}/php-settings", s.auth(http.HandlerFunc(s.handleGetPHPSettings)))
 	m.Handle("PUT /api/sites/{id}/php-settings", s.auth(http.HandlerFunc(s.handleUpdatePHPSettings)))
+	m.Handle("GET /api/sites/{id}/edge", s.auth(http.HandlerFunc(s.handleGetSiteEdge)))
+	m.Handle("PUT /api/sites/{id}/edge", s.auth(http.HandlerFunc(s.handleUpdateSiteEdge)))
 	m.Handle("GET /api/cron", s.auth(http.HandlerFunc(s.handleListCron)))
 	m.Handle("POST /api/cron", s.auth(http.HandlerFunc(s.handleCreateCron)))
 	m.Handle("PUT /api/cron/{id}", s.auth(http.HandlerFunc(s.handleUpdateCron)))

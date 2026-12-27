@@ -61,6 +61,7 @@ function rowHTML(s) {
     <td><div class="row-actions">
       ${s.type !== "proxy" ? `<a class="btn btn-sm btn-icon btn-ghost" href="#/files?root=site-${s.id}" title="Browse site files" aria-label="Browse files for ${esc(s.domain)}">${icon("folder")}</a><button type="button" class="btn btn-sm btn-icon btn-ghost" data-git-site="${s.id}" title="Git deploy" aria-label="Git deploy for ${esc(s.domain)}">${icon("terminal")}</button>` : ""}
       ${s.type === "php" ? `<button type="button" class="btn btn-sm btn-icon btn-ghost" data-php-site="${s.id}" title="PHP settings (.user.ini)" aria-label="PHP settings for ${esc(s.domain)}">${icon("sliders")}</button>` : ""}
+      <button type="button" class="btn btn-sm btn-icon btn-ghost" data-dns-site="${s.id}" title="DNS check" aria-label="DNS check for ${esc(s.domain)}">${icon("search")}</button>
       <button type="button" class="btn btn-sm btn-icon btn-ghost" data-config-site="${s.id}" title="View Caddy config" aria-label="View Caddy config for ${esc(s.domain)}">${icon("code")}</button>
       <button type="button" class="btn btn-sm btn-icon btn-ghost" data-edit-site="${s.id}" title="Edit website" aria-label="Edit ${esc(s.domain)}">${icon("edit")}</button>
       <button type="button" class="btn btn-sm btn-icon btn-ghost" data-delete-site="${s.id}" title="Delete website" aria-label="Delete ${esc(s.domain)}" style="color:var(--red)">${icon("trash")}</button>
@@ -322,6 +323,7 @@ export async function render(view, query) {
     if (t.matches("[data-config-site]")) { const s = item(t.dataset.configSite); if (s) showConfig(s); return; }
     if (t.matches("[data-php-site]")) { const s = item(t.dataset.phpSite); if (s) openPHPSettings(s); return; }
     if (t.matches("[data-git-site]")) { const s = item(t.dataset.gitSite); if (s) openGitDeploy(s); return; }
+    if (t.matches("[data-dns-site]")) { const s = item(t.dataset.dnsSite); if (s) openDNSCheck(s); return; }
     if (t.matches("[data-toggle-site]")) { const s = item(t.dataset.toggleSite); if (s) toggleSite(s); return; }
   });
 
@@ -330,6 +332,60 @@ export async function render(view, query) {
     history.replaceState(null, "", "#/websites");
     openSiteModal(null);
   }
+}
+
+function dnsStatusBadge(c) {
+  if (c.status === "ok") return `<span class="badge badge-green">OK</span>`;
+  if (c.status === "warn") return `<span class="badge badge-amber">Warning</span>`;
+  const missing = /^No |^Only /.test(c.found || "");
+  return `<span class="badge badge-red">${missing ? "Missing" : "Wrong"}</span>`;
+}
+
+function dnsCheckHTML(res) {
+  const summary = res.failed > 0
+    ? `<span class="badge badge-red">${res.failed} failed</span>`
+    : (res.warnings > 0 ? `<span class="badge badge-amber">${res.warnings} warning${res.warnings === 1 ? "" : "s"}</span>` : `<span class="badge badge-green">All checks passed</span>`);
+  return `<div class="row wrap" style="gap:8px;align-items:center;margin-bottom:12px">
+      ${summary}<span class="form-note">${res.passed} passed · ${res.warnings} warnings · ${res.failed} failed</span>
+      <span class="form-note" style="margin-left:auto">This server: <code class="mono">${esc((res.server_ips || []).join(", ") || "no public IP detected")}</code></span>
+    </div>
+    <div class="table-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="data">
+      <thead><tr><th>Record</th><th>Status</th><th>Expected</th><th>Found</th></tr></thead>
+      <tbody>${(res.checks || []).map((c) => `<tr>
+        <td><span class="badge badge-teal">${esc(c.record)}</span></td>
+        <td>${dnsStatusBadge(c)}</td>
+        <td><code class="mono" style="white-space:normal;word-break:break-word;font-size:11.5px">${esc(c.expected || "—")}</code></td>
+        <td><code class="mono" style="white-space:normal;word-break:break-word;font-size:11.5px">${esc(c.found || "—")}</code>${c.hint ? `<div class="form-note" style="margin-top:4px;white-space:normal">${esc(c.hint)}</div>` : ""}</td>
+      </tr>`).join("")}</tbody>
+    </table></div>
+    <p class="form-note" style="margin-top:10px">Checked live public DNS${res.mail_domain ? " · this domain is hosted for email here, so MX/SPF are required" : ""}. DNS changes can take a few minutes to propagate.</p>`;
+}
+
+async function openDNSCheck(site) {
+  let last = null;
+  const m = openModal({
+    title: `DNS check · ${site.domain}`,
+    sub: "Live public DNS compared with this server",
+    size: "wide",
+    body: `<div id="dns-check-body"><p class="form-note">Checking DNS records for ${esc(site.domain)}…</p></div>`,
+    footer: `<button type="button" class="btn" data-cancel>Close</button><button type="button" class="btn btn-primary" id="dns-check-again">${icon("refresh")}Check again</button>`,
+  });
+  const bodyEl = m.bodyEl.querySelector("#dns-check-body");
+  const again = m.footerEl.querySelector("#dns-check-again");
+  m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
+  const load = async () => {
+    setBusy(again, true, "Checking…");
+    try {
+      last = await api(`/sites/${site.id}/dns-check`);
+      bodyEl.innerHTML = dnsCheckHTML(last);
+    } catch (err) {
+      bodyEl.innerHTML = `<div class="form-error">${esc(err.message || "DNS check failed.")}</div>`;
+    } finally {
+      setBusy(again, false);
+    }
+  };
+  again.addEventListener("click", load);
+  load();
 }
 
 async function openGitDeploy(site) {

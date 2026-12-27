@@ -162,6 +162,7 @@ func (s *Server) routes() {
 	m.Handle("PUT /api/sites/{id}", s.auth(http.HandlerFunc(s.handleUpdateSite)))
 	m.Handle("DELETE /api/sites/{id}", s.auth(http.HandlerFunc(s.handleDeleteSite)))
 	m.Handle("GET /api/sites/{id}/config", s.auth(http.HandlerFunc(s.handleSiteConfig)))
+	m.Handle("GET /api/sites/{id}/dns-check", s.auth(http.HandlerFunc(s.handleSiteDNSCheck)))
 	m.Handle("GET /api/sites/{id}/php-settings", s.auth(http.HandlerFunc(s.handleGetPHPSettings)))
 	m.Handle("PUT /api/sites/{id}/php-settings", s.auth(http.HandlerFunc(s.handleUpdatePHPSettings)))
 	m.Handle("GET /api/cron", s.auth(http.HandlerFunc(s.handleListCron)))

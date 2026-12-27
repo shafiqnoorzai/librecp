@@ -277,6 +277,8 @@ func (s *Server) routes() {
 	m.Handle("POST /api/email/mailboxes", s.auth(http.HandlerFunc(s.handleAddMailbox)))
 	m.Handle("DELETE /api/email/mailboxes/{id}", s.auth(http.HandlerFunc(s.handleDeleteMailbox)))
 	m.Handle("POST /api/email/mailboxes/{id}/password", s.auth(http.HandlerFunc(s.handleMailboxPassword)))
+	m.Handle("PUT /api/email/mailboxes/{id}/quota", s.auth(http.HandlerFunc(s.handleMailboxQuota)))
+	m.Handle("POST /api/email/queue/flush", s.auth(http.HandlerFunc(s.handleFlushMailQueue)))
 	m.Handle("POST /api/email/aliases", s.auth(http.HandlerFunc(s.handleAddAlias)))
 	m.Handle("DELETE /api/email/aliases/{id}", s.auth(http.HandlerFunc(s.handleDeleteAlias)))
 

@@ -90,6 +90,7 @@ function mailboxesHTML(d) {
       <td>${m.quota_mb > 0 ? `<span class="badge badge-mono">${esc(fmtBytes(m.quota_mb * 1024 * 1024, 0))}</span>` : `<span class="muted">Unlimited</span>`}</td>
       <td><span class="muted nowrap">${esc(fmtDateTime(m.created_at))}</span></td>
       <td><div class="row-actions">
+        <button type="button" class="btn btn-sm btn-icon btn-ghost" data-mailbox-quota="${m.id}" title="Edit quota" aria-label="Edit quota for ${esc(m.email)}" ${running() ? "" : "disabled"}>${icon("sliders")}</button>
         <button type="button" class="btn btn-sm btn-icon btn-ghost" data-mailbox-pw="${m.id}" title="Reset password" aria-label="Reset password for ${esc(m.email)}" ${running() ? "" : "disabled"}>${icon("key")}</button>
         <button type="button" class="btn btn-sm btn-icon btn-ghost" data-del-mailbox="${m.id}" title="Delete mailbox" aria-label="Delete mailbox ${esc(m.email)}" style="color:var(--red)" ${running() ? "" : "disabled"}>${icon("trash")}</button>
       </div></td>
@@ -110,6 +111,20 @@ function aliasesHTML(d) {
       <td><div class="row-actions"><button type="button" class="btn btn-sm btn-icon btn-ghost" data-del-alias="${a.id}" title="Delete alias" aria-label="Delete alias ${esc(a.source)}" style="color:var(--red)" ${running() ? "" : "disabled"}>${icon("trash")}</button></div></td>
     </tr>`).join("")}</tbody>
   </table></div>`;
+}
+
+function queuePanelHTML() {
+  const q = data.queue || {};
+  const count = Number(q.count || 0);
+  return `<section class="panel" id="mail-queue-panel">
+    <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Mail queue</div><div class="panel-sub">Messages waiting in Postfix's queue</div></div><span class="badge ${count > 0 ? "badge-amber" : "badge-green"}">${count} queued</span></div>
+    <div class="panel-body">
+      ${q.error ? `<p class="form-note">Could not read the queue: ${esc(q.error)}</p>` : `<p class="form-note">${count > 0 ? "Flushing asks Postfix to retry every queued message immediately." : "The queue is empty."}</p>`}
+      <div class="row wrap" style="margin-top:10px;gap:8px">
+        <button type="button" class="btn btn-sm" data-mail-queue-flush ${running() ? "" : "disabled"}>${icon("refresh")}Flush queue</button>
+      </div>
+    </div>
+  </section>`;
 }
 
 function sidePanelsHTML() {
@@ -147,6 +162,7 @@ function sidePanelsHTML() {
         <div class="connect-row"><span>Data directory</span><b style="max-width:65%;overflow-wrap:anywhere">${esc(data.data_dir || "")}</b></div>
       </div></div>
     </section>
+    ${queuePanelHTML()}
   </aside>`;
 }
 
@@ -377,6 +393,44 @@ function openMailboxPasswordModal(mb) {
   });
 }
 
+async function openMailboxQuotaModal(mb) {
+  const body = `<div class="form-error" id="mq-error" role="alert"></div>
+    <p class="form-note" style="margin-bottom:10px">Current quota for <strong>${esc(mb.email)}</strong>: ${mb.quota_mb > 0 ? esc(fmtBytes(mb.quota_mb * 1024 * 1024, 0)) : "Unlimited"}.</p>
+    <div class="field"><label for="mq-quota">New quota (MB)</label><input class="input mono" id="mq-quota" type="number" min="0" step="1" value="${esc(String(mb.quota_mb || 0))}"><div class="hint">Enter 0 for unlimited.</div></div>`;
+  const m = openModal({
+    title: "Mailbox quota",
+    sub: mb.email,
+    body,
+    footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="mq-save">${icon("save")}Save quota</button>`,
+  });
+  const err = m.bodyEl.querySelector("#mq-error");
+  m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
+  const save = m.footerEl.querySelector("#mq-save");
+  save.addEventListener("click", async () => {
+    hideFormError(err);
+    const val = Number(m.bodyEl.querySelector("#mq-quota").value);
+    if (!Number.isInteger(val) || val < 0) { showFormError(err, "Enter a quota in MB (0 for unlimited)."); return; }
+    setBusy(save, true, "Saving…");
+    try {
+      const res = await api(`/email/mailboxes/${mb.id}/quota`, { method: "PUT", body: { quota_mb: val } });
+      m.close();
+      toast(res.message || "Mailbox quota updated.");
+      await reload();
+    } catch (ex) { setBusy(save, false); showFormError(err, ex.message); }
+  });
+}
+
+async function flushMailQueue(btn) {
+  const ok = await confirmDialog({ title: "Flush the mail queue?", message: "Postfix will retry every queued message immediately.", confirmText: "Flush queue" });
+  if (!ok) return;
+  setBusy(btn, true, "Flushing…");
+  try {
+    const res = await api("/email/queue/flush", { method: "POST", body: {} });
+    toast(res.message || "Mail queue flushed.");
+    await reload();
+  } catch (ex) { setBusy(btn, false); toast(ex.message, "error"); }
+}
+
 async function deleteMailbox(mb) {
   const ok = await confirmDialog({
     title: "Delete mailbox?",
@@ -571,6 +625,8 @@ export async function render(view, query) {
     if (btn.matches("[data-mail-dns]")) { await configureMailDNS(btn.dataset.mailDns, btn); return; }
     if (btn.matches("[data-mail-container-action]")) { await mailContainerAction(btn.dataset.mailContainerAction, btn); return; }
     if (btn.matches("[data-del-mail-domain]")) { await removeMailDomain(btn.dataset.delMailDomain); return; }
+    if (btn.matches("[data-mailbox-quota]")) { const mb = (data.mailboxes || []).find((m) => String(m.id) === btn.dataset.mailboxQuota); if (mb) openMailboxQuotaModal(mb); return; }
+    if (btn.matches("[data-mail-queue-flush]")) { await flushMailQueue(btn); return; }
     if (btn.matches("[data-mailbox-pw]")) { const mb = (data.mailboxes || []).find((m) => String(m.id) === btn.dataset.mailboxPw); if (mb) openMailboxPasswordModal(mb); return; }
     if (btn.matches("[data-del-mailbox]")) { const mb = (data.mailboxes || []).find((m) => String(m.id) === btn.dataset.delMailbox); if (mb) await deleteMailbox(mb); return; }
     if (btn.matches("[data-del-alias]")) { const al = (data.aliases || []).find((a) => String(a.id) === btn.dataset.delAlias); if (al) await deleteAlias(al); return; }

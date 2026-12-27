@@ -272,6 +272,29 @@ func (m *Mail) UpdateMailboxPassword(ctx context.Context, email, password string
 	return err
 }
 
+// SetMailboxQuota updates an existing account's quota; 0 removes the limit.
+func (m *Mail) SetMailboxQuota(ctx context.Context, email string, quotaMB int) error {
+	if quotaMB < 0 || quotaMB > 10*1024*1024 {
+		return fmt.Errorf("quota is out of range")
+	}
+	if quotaMB == 0 {
+		_, err := m.exec(ctx, 20*time.Second, "setup", "quota", "del", email)
+		return err
+	}
+	_, err := m.exec(ctx, 20*time.Second, "setup", "quota", "set", email, strconv.Itoa(quotaMB)+"M")
+	return err
+}
+
+// QueueStatus returns the Postfix mail queue listing.
+func (m *Mail) QueueStatus(ctx context.Context) (string, error) {
+	return m.exec(ctx, 15*time.Second, "postqueue", "-p")
+}
+
+// FlushQueue asks Postfix to retry all queued messages immediately.
+func (m *Mail) FlushQueue(ctx context.Context) (string, error) {
+	return m.exec(ctx, 20*time.Second, "postqueue", "-f")
+}
+
 // AddAlias creates an alias or forwarding address.
 func (m *Mail) AddAlias(ctx context.Context, source, destination string) error {
 	_, err := m.exec(ctx, 30*time.Second, "setup", "alias", "add", source, destination)

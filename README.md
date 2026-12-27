@@ -153,7 +153,7 @@ Then open the panel URL and create the administrator account. Setup only works o
 | --- | --- |
 | `VPSDECK_DOMAIN` | Panel FQDN for Caddy HTTPS reverse proxy |
 | `VPSDECK_ACME_EMAIL` | ACME account email for that site |
-| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.43.0`); `latest` follows GitHub's newest release |
+| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.44.0`); `latest` follows GitHub's newest release |
 | `VPSDECK_BIN` | Install this local binary instead of downloading |
 | `VPSDECK_SKIP_DOCKER=1` | Skip Docker / Compose packages |
 | `VPSDECK_SKIP_PHP=1` | Skip PHP-FPM and common PHP extensions |
@@ -330,7 +330,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for request flow, schema and sy
 
 ## Limitations & roadmap
 
-VPSDeck 0.43.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
+VPSDeck 0.44.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
 
 - No 2FA, API tokens, multi-user roles/resellers, web terminal, cron editor or firewall/fail2ban rule editor.
 - The file manager is intentionally limited to `VPSDECK_WEB_ROOT` and static/PHP site roots; it does not browse the whole server filesystem, and there is no archive/zip extraction or folder download yet.
@@ -348,7 +348,7 @@ The feature set was cross-checked against [CloudPanel](https://www.cloudpanel.io
 
 ## Project status
 
-VPSDeck 0.43.0 was built and verified on Debian 13:
+VPSDeck 0.44.0 was built and verified on Debian 13:
 
 - `go test ./...` passes across `integrations`, `panel`, `store` and `system`; `go vet` and `gofmt` are clean.
 - The embedded UI was driven in headless Chromium across every page and flow with zero console or network errors, including file-manager create/edit/upload/conflict/rename/delete flows, light/dark themes and a 390×844 mobile viewport.
@@ -356,6 +356,13 @@ VPSDeck 0.43.0 was built and verified on Debian 13:
 - `scripts/install.sh` passed `bash -n` and its download/checksum URLs match the published release assets; it has not been executed end-to-end on a clean VPS from this environment. Run it on a fresh Debian/Ubuntu VPS (or a snapshot) first and report anything it misses.
 
 ## Changelog
+
+### 0.44.0
+
+- **Mailbox quota editing:** each mailbox row in the Email page gains a quota button → modal showing the current quota and a new quota in MB (0 = unlimited). `PUT /api/email/mailboxes/{id}/quota` runs `setup quota set <email> <n>M` (or `setup quota del`) in the Docker Mailserver container, stores the new quota and audits `email.mailbox.quota`.
+- **Mail queue panel + flush:** the Email page shows a **Mail queue** panel (Postfix `postqueue -p` count, returned as `queue` from `GET /api/email`) with a **Flush queue** button (`POST /api/email/queue/flush` → `postqueue -f`, audited `email.queue`).
+- **Automatic mail DNS publishing to Cloudflare:** adding a mail domain and generating (or rotating) a DKIM key now best-effort publish the missing MX/SPF/DMARC/DKIM records into the matching Cloudflare zone (audited `email.dns_auto`) — no manual copying when the domain is on Cloudflare. Catch-all addresses already work through a `@domain` alias on the Aliases tab.
+- Tests: `TestMailboxQuotaAndQueueFlush`, `TestMailDNSAutoPublishOnDomainAndDKIM`; the Chromium flow covers the quota modal and queue flush.
 
 ### 0.43.0
 

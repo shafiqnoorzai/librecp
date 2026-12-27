@@ -98,6 +98,18 @@ func (s *Store) CreateMailbox(m Mailbox) (Mailbox, error) {
 	return m, nil
 }
 
+// UpdateMailboxQuota changes the stored quota for a mailbox (0 = unlimited).
+func (s *Store) UpdateMailboxQuota(id int64, quotaMB int) error {
+	res, err := s.db.Exec(`UPDATE mailboxes SET quota_mb = ? WHERE id = ?`, quotaMB, id)
+	if err != nil {
+		return err
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}
+
 func (s *Store) DeleteMailbox(id int64) error {
 	res, err := s.db.Exec(`DELETE FROM mailboxes WHERE id = ?`, id)
 	if err != nil {

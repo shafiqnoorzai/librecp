@@ -14,6 +14,48 @@ import (
 	"github.com/shafiqnoorzai/vpsdeck/internal/system"
 )
 
+// tryPublishMailDNSCloudflare best-effort creates missing mail DNS records in
+// the Cloudflare zone that hosts domain. It is a no-op when Cloudflare is not
+// connected or the domain is not inside a visible zone.
+func (s *Server) tryPublishMailDNSCloudflare(ctx context.Context, domain string) (int, string) {
+	md, err := s.store.MailDomainByName(domain)
+	if err != nil {
+		return 0, ""
+	}
+	hostname := s.mailHostname()
+	if hostname == "" {
+		return 0, ""
+	}
+	cctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	cf, zone, records, ok := s.cloudflareMailRecords(cctx, domain)
+	if cf == nil || zone == nil || !ok {
+		return 0, ""
+	}
+	reqs := mailDNSRequirements(domain, hostname, md.DKIMSelector, md.DKIMPublicKey, records, system.PrimaryIPv4(), true)
+	created := 0
+	for _, req := range reqs {
+		if req.Present || !req.Manageable || req.Content == "" {
+			continue
+		}
+		name := req.Name
+		if name == "@" || name == "" {
+			name = zone.Name
+		} else {
+			name = name + "." + zone.Name
+		}
+		rec := integrations.CFRecord{Type: req.Type, Name: name, Content: req.Content, TTL: 1, Proxied: false, Priority: req.Priority}
+		if _, cerr := cf.CreateRecord(cctx, zone.ID, rec); cerr != nil {
+			continue
+		}
+		created++
+	}
+	if created == 0 {
+		return 0, ""
+	}
+	return created, fmt.Sprintf(" %d DNS record(s) were added to the Cloudflare zone %s.", created, zone.Name)
+}
+
 type mailDNSRequirement struct {
 	Key        string `json:"key"`
 	Label      string `json:"label"`
@@ -151,6 +193,21 @@ func (s *Server) handleEmailOverview(w http.ResponseWriter, r *http.Request) {
 	mailboxes, _ := s.store.ListMailboxes()
 	aliases, _ := s.store.ListMailAliases()
 	serverIP := system.PrimaryIPv4()
+	queueCount := 0
+	queueError := ""
+	if s.runner != nil {
+		qctx, qcancel := context.WithTimeout(ctx, 10*time.Second)
+		out, stderr, qerr := s.runner.Run(qctx, "", nil, "docker", "exec", s.cfg.MailContainer, "postqueue", "-p")
+		qcancel()
+		if qerr != nil {
+			queueError = strings.TrimSpace(string(stderr))
+			if queueError == "" {
+				queueError = qerr.Error()
+			}
+		} else {
+			queueCount = parseQueueCount(string(out))
+		}
+	}
 
 	type domainView struct {
 		store.MailDomain
@@ -197,6 +254,7 @@ func (s *Server) handleEmailOverview(w http.ResponseWriter, r *http.Request) {
 		"mailboxes":   mailboxes,
 		"aliases":     aliases,
 		"server_ip":   serverIP,
+		"queue":       map[string]any{"count": queueCount, "error": queueError},
 	})
 }
 
@@ -263,8 +321,13 @@ func (s *Server) handleAddMailDomain(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusInternalServerError, "Could not add the mail domain.")
 		return
 	}
+	msg := "Mail domain added. Add a mailbox, then publish its DNS records."
+	if n, note := s.tryPublishMailDNSCloudflare(r.Context(), domain); n > 0 {
+		msg += note
+		s.audit(r, "email.dns_auto", domain, "success", fmt.Sprintf("Created %d mail DNS record(s) in Cloudflare", n))
+	}
 	s.audit(r, "email.domain.add", domain, "success", "Mail domain added")
-	writeJSON(w, http.StatusCreated, map[string]any{"domain": domain, "message": "Mail domain added. Add a mailbox, then publish its DNS records."})
+	writeJSON(w, http.StatusCreated, map[string]any{"domain": domain, "message": msg})
 }
 
 func (s *Server) handleDeleteMailDomain(w http.ResponseWriter, r *http.Request) {
@@ -302,8 +365,13 @@ func (s *Server) handleGenerateDKIM(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusInternalServerError, "DKIM key was generated but could not be saved.")
 		return
 	}
+	msg := "DKIM key generated. Publish the DNS record shown below."
+	if n, note := s.tryPublishMailDNSCloudflare(r.Context(), domain); n > 0 {
+		msg += note
+		s.audit(r, "email.dns_auto", domain, "success", fmt.Sprintf("Created %d mail DNS record(s) in Cloudflare", n))
+	}
 	s.audit(r, "email.dkim", domain, "success", "DKIM key generated for selector mail")
-	writeJSON(w, http.StatusOK, map[string]any{"domain": domain, "selector": "mail", "public_key": key, "message": "DKIM key generated. Publish the DNS record shown below."})
+	writeJSON(w, http.StatusOK, map[string]any{"domain": domain, "selector": "mail", "public_key": key, "message": msg})
 }
 
 func (s *Server) handleConfigureMailDNS(w http.ResponseWriter, r *http.Request) {
@@ -571,6 +639,61 @@ func (s *Server) handleMailboxPassword(w http.ResponseWriter, r *http.Request) {
 	}
 	s.audit(r, "email.mailbox.password", mb.Email, "success", "Mailbox password changed")
 	writeJSON(w, http.StatusOK, map[string]any{"password": req.Password, "generated": generated, "message": "Password updated. Copy it now; it is not stored by VPSDeck."})
+}
+
+func (s *Server) handleMailboxQuota(w http.ResponseWriter, r *http.Request) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		s.fail(w, http.StatusBadRequest, "Invalid mailbox id.")
+		return
+	}
+	mb, err := s.store.MailboxByID(id)
+	if err != nil {
+		s.fail(w, http.StatusNotFound, "Mailbox not found.")
+		return
+	}
+	var req struct {
+		QuotaMB int `json:"quota_mb"`
+	}
+	if err := decodeJSON(r, &req); err != nil {
+		s.fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if req.QuotaMB < 0 || req.QuotaMB > 10*1024*1024 {
+		s.fail(w, http.StatusBadRequest, "Quota must be between 0 (unlimited) and 10485760 MB.")
+		return
+	}
+	if err := s.mail.SetMailboxQuota(r.Context(), mb.Email, req.QuotaMB); err != nil {
+		s.audit(r, "email.mailbox.quota", mb.Email, "failed", err.Error())
+		s.fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if err := s.store.UpdateMailboxQuota(mb.ID, req.QuotaMB); err != nil {
+		s.fail(w, http.StatusInternalServerError, "Quota changed in Docker Mailserver but could not be saved in VPSDeck.")
+		return
+	}
+	label := "unlimited"
+	if req.QuotaMB > 0 {
+		label = fmt.Sprintf("%d MB", req.QuotaMB)
+	}
+	s.audit(r, "email.mailbox.quota", mb.Email, "success", "Mailbox quota set to "+label)
+	mb.QuotaMB = req.QuotaMB
+	writeJSON(w, http.StatusOK, map[string]any{"mailbox": mb, "message": "Mailbox quota updated to " + label + "."})
+}
+
+func (s *Server) handleFlushMailQueue(w http.ResponseWriter, r *http.Request) {
+	out, err := s.mail.FlushQueue(r.Context())
+	if err != nil {
+		s.audit(r, "email.queue", "postfix", "failed", err.Error())
+		s.fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	s.audit(r, "email.queue", "postfix", "success", "Mail queue flushed (postqueue -f)")
+	msg := "Mail queue flushed."
+	if strings.TrimSpace(out) != "" {
+		msg = "Mail queue flushed: " + strings.TrimSpace(out)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "message": msg})
 }
 
 func (s *Server) handleAddAlias(w http.ResponseWriter, r *http.Request) {

@@ -49,15 +49,19 @@ type NotificationConfig struct {
 	EventBackupFail   bool    `json:"event_backup_failed"`
 	EventAdminLogin   bool    `json:"event_admin_login"`
 	EventPanelEvents  bool    `json:"event_panel_events"`
+	EventCertExpiring bool    `json:"event_cert_expiring"`
+	EventSiteDown     bool    `json:"event_site_down"`
 	DiskThreshold     float64 `json:"disk_threshold"`
 	MemoryThreshold   float64 `json:"memory_threshold"`
+	CertExpiryDays    int     `json:"cert_expiry_days"`
 }
 
 func defaultNotificationConfig() NotificationConfig {
 	return NotificationConfig{
 		Enabled: false, SMTPPort: 587, SMTPSecurity: "starttls",
 		EventServiceDown: true, EventDiskHigh: true, EventMemoryHigh: true, EventBackupFail: true, EventAdminLogin: true,
-		DiskThreshold: 85, MemoryThreshold: 85,
+		EventCertExpiring: true, EventSiteDown: true,
+		DiskThreshold: 85, MemoryThreshold: 85, CertExpiryDays: 14,
 	}
 }
 
@@ -78,6 +82,9 @@ func (s *Server) loadNotificationConfig() (NotificationConfig, error) {
 	}
 	if cfg.MemoryThreshold == 0 {
 		cfg.MemoryThreshold = 85
+	}
+	if cfg.CertExpiryDays == 0 {
+		cfg.CertExpiryDays = 14
 	}
 	return cfg, nil
 }
@@ -241,6 +248,13 @@ func (s *Server) handleUpdateNotifications(w http.ResponseWriter, r *http.Reques
 	if cfg.MemoryThreshold == 0 {
 		cfg.MemoryThreshold = 85
 	}
+	if cfg.CertExpiryDays == 0 {
+		cfg.CertExpiryDays = 14
+	}
+	if cfg.CertExpiryDays < 1 || cfg.CertExpiryDays > 90 {
+		s.fail(w, http.StatusBadRequest, "Certificate expiry threshold must be between 1 and 90 days.")
+		return
+	}
 	if err := validateNotificationConfig(cfg); err != nil {
 		s.fail(w, http.StatusBadRequest, err.Error())
 		return
@@ -372,6 +386,10 @@ func eventEnabled(cfg NotificationConfig, event string) bool {
 		return cfg.EventAdminLogin
 	case "panel.event":
 		return cfg.EventPanelEvents
+	case "cert.expiring":
+		return cfg.EventCertExpiring
+	case "site.down":
+		return cfg.EventSiteDown
 	}
 	return false
 }
@@ -557,6 +575,76 @@ func (s *Server) runAlertMonitorTick(ctx context.Context) {
 				_ = s.store.SaveAlertState(state)
 			}
 		}
+	}
+	if cfg.EventCertExpiring {
+		s.checkCertificateExpiryAlerts(cfg, now)
+	}
+}
+
+const certAlertCooldown = 24 * time.Hour
+
+// checkCertificateExpiryAlerts warns about certificates that expire within the
+// configured number of days (re-alerting daily) and clears the alert once they
+// are renewed or removed.
+func (s *Server) checkCertificateExpiryAlerts(cfg NotificationConfig, now time.Time) {
+	items := s.collectCertificates(now)
+	days := cfg.CertExpiryDays
+	if days <= 0 {
+		days = 14
+	}
+	nowUnix := now.Unix()
+	repeat := int64(certAlertCooldown / time.Second)
+	seen := map[string]bool{}
+	for _, c := range items {
+		if c.DaysLeft > days {
+			continue
+		}
+		name := c.RenewName
+		if name == "" {
+			name = c.CommonName
+		}
+		if name == "" && len(c.Domains) > 0 {
+			name = c.Domains[0]
+		}
+		if name == "" {
+			name = c.ID
+		}
+		key := "cert:" + c.Source + ":" + name
+		seen[key] = true
+		st, _ := s.store.AlertState(key)
+		if st.Active && nowUnix-st.LastSentAt < repeat {
+			continue
+		}
+		subject := fmt.Sprintf("Certificate expiring: %s (%d days left)", name, c.DaysLeft)
+		if c.DaysLeft < 0 {
+			subject = fmt.Sprintf("Certificate expired: %s", name)
+		}
+		body := fmt.Sprintf("Certificate for %s (%s, issued by %s) expires on %s — %d day(s) left.\n\nSource: %s\nRenew it from the Certificates page.\nHost: %s",
+			strings.Join(c.Domains, ", "), name, c.Issuer, time.Unix(c.NotAfter, 0).UTC().Format("2006-01-02"), c.DaysLeft, c.Source, hostnameForAlert()) + notificationTrailer()
+		s.dispatchNotification(cfg, "cert.expiring", subject, body)
+		st.Active = true
+		st.LastSentAt = nowUnix
+		st.Detail = fmt.Sprintf("%d days left", c.DaysLeft)
+		st.UpdatedAt = nowUnix
+		_ = s.store.SaveAlertState(st)
+	}
+	states, _ := s.store.ListAlertStates("cert:")
+	for _, st := range states {
+		if !st.Active || seen[st.Key] {
+			continue
+		}
+		name := st.Key
+		if parts := strings.SplitN(st.Key, ":", 3); len(parts) == 3 {
+			name = parts[2]
+		}
+		subject := "Certificate alert cleared: " + name
+		body := fmt.Sprintf("The certificate for %s is no longer expiring (renewed, replaced or removed).\n\nHost: %s", name, hostnameForAlert()) + notificationTrailer()
+		s.dispatchNotification(cfg, "cert.expiring", subject, body)
+		st.Active = false
+		st.LastSentAt = nowUnix
+		st.Detail = "ok"
+		st.UpdatedAt = nowUnix
+		_ = s.store.SaveAlertState(st)
 	}
 }
 

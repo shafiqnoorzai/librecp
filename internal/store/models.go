@@ -109,6 +109,19 @@ type SiteHeader struct {
 	Value string `json:"value"`
 }
 
+// SiteHealth is the latest HTTP health check result for a website.
+type SiteHealth struct {
+	SiteID              int64  `json:"site_id"`
+	URL                 string `json:"url"`
+	OK                  bool   `json:"ok"`
+	StatusCode          int    `json:"status_code"`
+	LatencyMS           int64  `json:"latency_ms"`
+	Error               string `json:"error,omitempty"`
+	CheckedAt           int64  `json:"checked_at"`
+	ConsecutiveFailures int    `json:"consecutive_failures"`
+	LastOKAt            int64  `json:"last_ok_at"`
+}
+
 // MailDomain is a domain handled by the bundled Docker Mailserver stack.
 type MailDomain struct {
 	Domain        string `json:"domain"`

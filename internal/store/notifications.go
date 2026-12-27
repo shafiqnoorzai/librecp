@@ -76,3 +76,23 @@ func (s *Store) SaveAlertState(st AlertState) error {
 		st.Key, st.LastSentAt, active, st.Detail, st.UpdatedAt)
 	return err
 }
+
+// ListAlertStates returns alert states whose key starts with prefix (empty prefix returns all).
+func (s *Store) ListAlertStates(prefix string) ([]AlertState, error) {
+	rows, err := s.db.Query(`SELECT key,last_sent_at,active,detail,updated_at FROM alert_state WHERE key LIKE ? ORDER BY key`, prefix+"%")
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	out := []AlertState{}
+	for rows.Next() {
+		var st AlertState
+		var active int
+		if err := rows.Scan(&st.Key, &st.LastSentAt, &active, &st.Detail, &st.UpdatedAt); err != nil {
+			return nil, err
+		}
+		st.Active = active != 0
+		out = append(out, st)
+	}
+	return out, rows.Err()
+}

@@ -260,6 +260,7 @@ func (s *Store) UpdateSite(x Site) error {
 }
 
 func (s *Store) DeleteSite(id int64) error {
+	_, _ = s.db.Exec(`DELETE FROM site_health WHERE site_id = ?`, id)
 	res, err := s.db.Exec(`DELETE FROM sites WHERE id = ?`, id)
 	if err != nil {
 		return err

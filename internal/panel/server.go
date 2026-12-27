@@ -47,8 +47,9 @@ type Server struct {
 	mail   *integrations.Mail
 	files  *integrations.FileManager
 
-	appHTTP *http.Client
-	appMu   sync.Mutex
+	appHTTP    *http.Client
+	appMu      sync.Mutex
+	siteHealth *http.Client
 
 	uploadMu      sync.Mutex
 	fileURLClient *http.Client
@@ -93,14 +94,15 @@ func New(cfg config.Config, st *store.Store, runner system.Runner, metrics *syst
 		runner = system.LocalRunner{}
 	}
 	s := &Server{
-		cfg:     cfg,
-		store:   st,
-		runner:  runner,
-		metrics: metrics,
-		started: time.Now(),
-		static:  web.Static(),
-		limiter: newRateLimiter(8, 5*time.Minute),
-		appHTTP: &http.Client{Timeout: 8 * time.Minute},
+		cfg:        cfg,
+		store:      st,
+		runner:     runner,
+		metrics:    metrics,
+		started:    time.Now(),
+		static:     web.Static(),
+		limiter:    newRateLimiter(8, 5*time.Minute),
+		appHTTP:    &http.Client{Timeout: 8 * time.Minute},
+		siteHealth: newSiteHealthClient(),
 
 		updateAPIURL: cfg.UpdateAPIURL,
 		reexec:       reexecSelf,
@@ -210,6 +212,7 @@ func (s *Server) routes() {
 	m.Handle("POST /api/cloud-providers/{provider}/servers", s.auth(http.HandlerFunc(s.handleCloudCreateServer)))
 	m.Handle("DELETE /api/cloud-providers/{provider}/servers/{id}", s.auth(http.HandlerFunc(s.handleCloudDeleteServer)))
 	m.Handle("POST /api/sites/apply", s.auth(http.HandlerFunc(s.handleApplySites)))
+	m.Handle("POST /api/sites/health/check", s.auth(http.HandlerFunc(s.handleCheckSitesHealth)))
 	m.Handle("GET /api/php", s.auth(http.HandlerFunc(s.handlePHPInfo)))
 	m.Handle("GET /api/certificates", s.auth(http.HandlerFunc(s.handleListCertificates)))
 	m.Handle("POST /api/certificates/renew", s.auth(http.HandlerFunc(s.handleRenewCertificate)))

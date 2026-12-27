@@ -34,8 +34,10 @@ func (s *Server) handleListSites(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	_, caddyErr := s.runner.LookPath(s.cfg.CaddyBin)
+	health, _ := s.store.ListSiteHealth()
 	writeJSON(w, http.StatusOK, map[string]any{
 		"items":           items,
+		"health":          health,
 		"web_root":        s.cfg.WebRoot,
 		"dry_run":         s.cfg.DryRun,
 		"caddy_available": caddyErr == nil,

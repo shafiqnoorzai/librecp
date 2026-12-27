@@ -130,10 +130,13 @@ export async function render(view) {
                 <label class="check"><input type="checkbox" id="nt-ev-backup" ${c.event_backup_failed ? "checked" : ""}><span>Backup failures</span></label>
                 <label class="check"><input type="checkbox" id="nt-ev-login" ${c.event_admin_login ? "checked" : ""}><span>New admin login</span></label>
                 <label class="check"><input type="checkbox" id="nt-ev-panel" ${c.event_panel_events ? "checked" : ""}><span>Panel events (site/app/backup/cron/security changes)</span></label>
+                <label class="check"><input type="checkbox" id="nt-ev-cert" ${c.event_cert_expiring ? "checked" : ""}><span>Certificate expiry (TLS certificates)</span></label>
+                <label class="check"><input type="checkbox" id="nt-ev-site" ${c.event_site_down ? "checked" : ""}><span>Website down (HTTP health checks)</span></label>
               </div>
               <div class="form-grid" style="margin-top:14px">
                 <div class="field"><label for="nt-disk-th">Disk threshold (%)</label><input class="input mono" id="nt-disk-th" type="number" min="50" max="99" value="${esc(String(c.disk_threshold || 85))}"></div>
                 <div class="field"><label for="nt-memory-th">Memory threshold (%)</label><input class="input mono" id="nt-memory-th" type="number" min="50" max="99" value="${esc(String(c.memory_threshold || 85))}"></div>
+                <div class="field"><label for="nt-cert-days">Certificate expiry warning (days)</label><input class="input mono" id="nt-cert-days" type="number" min="1" max="90" value="${esc(String(c.cert_expiry_days || 14))}"><div class="hint">Alert when a certificate expires within this many days. Renewed or removed certificates clear the alert.</div></div>
               </div>
             </div>
           </section>
@@ -174,8 +177,11 @@ export async function render(view) {
     event_backup_failed: q("#nt-ev-backup").checked,
     event_admin_login: q("#nt-ev-login").checked,
     event_panel_events: q("#nt-ev-panel").checked,
+    event_cert_expiring: q("#nt-ev-cert").checked,
+    event_site_down: q("#nt-ev-site").checked,
     disk_threshold: Number(q("#nt-disk-th").value) || 85,
     memory_threshold: Number(q("#nt-memory-th").value) || 85,
+    cert_expiry_days: Number(q("#nt-cert-days").value) || 14,
   });
   q("#nt-save").addEventListener("click", async (e) => {
     hideFormError(err);

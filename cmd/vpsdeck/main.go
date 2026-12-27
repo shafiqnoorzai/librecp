@@ -71,6 +71,7 @@ func runServe() {
 	if !cfg.DryRun {
 		srv.StartBackupScheduler(ctx)
 		srv.StartAlertMonitor(ctx)
+		srv.StartSiteHealthMonitor(ctx)
 	}
 	httpSrv := &http.Server{
 		Addr:              cfg.Addr,

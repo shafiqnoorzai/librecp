@@ -5,6 +5,7 @@ import {
 
 let pageData = null;
 let viewEl = null;
+let healthBySite = new Map();
 let filter = "all";
 let search = "";
 let openedNew = false;
@@ -57,6 +58,7 @@ function rowHTML(s) {
     <td>${typeBadge(s.type)}${aliases.length ? `<div class="cell-sub" title="${esc(aliases.join(", "))}">+${aliases.length} alias${aliases.length === 1 ? "" : "es"}</div>` : ""}</td>
     <td><span class="mono muted" title="${esc(target)}">${esc(target || "—")}</span></td>
     <td>${tlsBadge(s.tls_mode)}</td>
+    <td>${healthCellHTML(s)}</td>
     <td><button type="button" class="status-toggle ${s.status === "active" ? "" : "off"}" data-toggle-site="${s.id}" title="${s.status === "active" ? "Click to disable" : "Click to enable"}"><span class="status-dot"></span>${s.status === "active" ? "Active" : "Disabled"}</button></td>
     <td><div class="row-actions">
       ${s.type !== "proxy" ? `<a class="btn btn-sm btn-icon btn-ghost" href="#/files?root=site-${s.id}" title="Browse site files" aria-label="Browse files for ${esc(s.domain)}">${icon("folder")}</a><button type="button" class="btn btn-sm btn-icon btn-ghost" data-git-site="${s.id}" title="Git deploy" aria-label="Git deploy for ${esc(s.domain)}">${icon("terminal")}</button>` : ""}
@@ -85,7 +87,7 @@ function tableAreaHTML() {
     return `<div class="panel"><div class="empty compact"><div class="empty-icon">${icon("search")}</div><h3>No websites match</h3><p>Try a different search or type filter.</p></div></div>`;
   }
   return `<div class="panel"><div class="table-wrap"><table class="data">
-    <thead><tr><th>Website</th><th>Type</th><th>Document root or upstream</th><th>TLS</th><th>Status</th><th class="right">Actions</th></tr></thead>
+    <thead><tr><th>Website</th><th>Type</th><th>Document root or upstream</th><th>TLS</th><th>Health</th><th>Status</th><th class="right">Actions</th></tr></thead>
     <tbody>${list.map(rowHTML).join("")}</tbody>
   </table></div></div>`;
 }
@@ -105,9 +107,36 @@ function renderAll() {
   if (area) area.innerHTML = tableAreaHTML();
 }
 
+function setHealth(list) {
+  healthBySite = new Map((list || []).map((h) => [h.site_id, h]));
+}
+
+function healthCellHTML(s) {
+  const h = healthBySite.get(s.id);
+  if (!h || !h.checked_at) return `<span class="muted">—</span>`;
+  if (h.ok) return `<span class="badge badge-green" title="HTTP ${esc(String(h.status_code))} in ${esc(String(h.latency_ms))} ms · checked ${esc(fmtDateTime(h.checked_at))}">Up · ${esc(String(h.latency_ms))} ms</span>`;
+  return `<span class="badge badge-red" title="${esc(h.error || "Health check failed")} · checked ${esc(fmtDateTime(h.checked_at))}">Down</span>`;
+}
+
 async function reload() {
   pageData = await api("/sites");
+  setHealth(pageData.health);
   renderAll();
+}
+
+async function checkHealth(btn) {
+  setBusy(btn, true, "Checking…");
+  try {
+    await api("/sites/health/check", { method: "POST", body: {} });
+    pageData = await api("/sites");
+    setHealth(pageData.health);
+    renderAll();
+    toast("Website health checks updated.");
+  } catch (err) {
+    toast(err.message || "Could not run website health checks.", "error");
+  } finally {
+    setBusy(btn, false);
+  }
 }
 
 async function openSiteModal(site) {
@@ -283,10 +312,12 @@ export async function render(view, query) {
   search = typeof query.q === "string" ? query.q : "";
   openedNew = false;
   pageData = await api("/sites");
+  setHealth(pageData.health);
   view.innerHTML = `
     <div class="page-head">
       <div><h1>Websites</h1><p class="page-sub">Serve static sites, PHP apps and reverse proxies through Caddy. Saved changes are validated and reloaded automatically.</p></div>
       <div class="page-actions">
+        <button type="button" class="btn" data-check-health>${icon("activity")}Check health</button>
         <button type="button" class="btn" data-apply-sites>${icon("refresh")}Apply all configs</button>
         <button type="button" class="btn btn-primary" data-new-site>${icon("plus")}New website</button>
       </div>
@@ -316,6 +347,7 @@ export async function render(view, query) {
     const t = e.target.closest("button, a");
     if (!t) return;
     if (t.matches("[data-new-site]")) { openSiteModal(null); return; }
+    if (t.matches("[data-check-health]")) { checkHealth(t); return; }
     if (t.matches("[data-apply-sites]")) { applySites(t); return; }
     if (t.matches("[data-filter]")) { filter = t.dataset.filter; renderAll(); return; }
     const item = (id) => (pageData.items || []).find((s) => String(s.id) === String(id));

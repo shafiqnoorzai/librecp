@@ -21,7 +21,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 
 ## Feature matrix
 
-| Capability | Common in panels | VPSDeck 0.39.0 |
+| Capability | Common in panels | VPSDeck 0.40.0 |
 | --- | --- | --- |
 | Static, PHP and reverse-proxy websites | Yes | Yes — Caddy blocks with validation and rollback |
 | Automatic HTTPS / custom certificates | Yes | Yes — Let's Encrypt via Caddy, internal, custom files, or HTTP only |
@@ -30,7 +30,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | DNS records and zone export | Yes | Yes — A, AAAA, CNAME, MX, TXT, NS, SRV, CAA; BIND zone render, check, reload, export |
 | Domain renewal tracking | Sometimes | Yes — registrar, expiry, nameservers, notes; expiring-soon indicators |
 | Local DNS publishing | Yes (Hestia/Virtualmin) | Yes — BIND 9 with `named-checkzone` validation and atomically restored failures |
-| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.39.0 — zone export and copy-ready records provided instead |
+| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.40.0 — zone export and copy-ready records provided instead |
 | Docker containers (run, start/stop, logs, inspect) | Yes | Yes — with CPU/memory stats and masked secret env vars |
 | Docker Compose stacks | Yes (Coolify/1Panel) | Yes — managed stacks with validated deploy, edit/redeploy, restart, down and remove |
 | Images, volumes, networks | Yes | Yes — list, pull/create, remove |
@@ -45,7 +45,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | File manager | Yes | Yes — browse website roots, upload (64 MB multipart, 2 GB resumable chunked uploads, folder upload, clipboard paste, queue with progress/retry/cancel), upload from URL (256 MB, SSRF-protected), one-click archive extraction, edit text in the browser, folders, rename, download, recursive delete; path/symlink confined |
 | Web terminal | Yes | Not yet |
 | Multi-user / reseller roles | Yes | Single administrator account + audit log |
-| Monitoring | Yes | Live CPU/memory/swap-zram/disk usage panel with load and uptime, 30-minute history, service status |
+| Monitoring | Yes | Live CPU/memory/swap-zram/disk usage panel with load and uptime, 30-minute history, service status, and per-website HTTP health checks (Up/Down + latency, 60 s monitor, on-demand Check health) with website-down and certificate-expiry alerts |
 | Mobile experience | Yes | Responsive layout, mobile-friendly sidebar drawer with Quick links grid, 48 px touch targets, close button/scrim/Escape, one-click toggle (desktop collapse persisted), 390×844 verified |
 | Global search / command palette | Sometimes | Yes — Ctrl+K (⌘K) palette: jump to any page, website, database or container with keyboard navigation and deep links |
 | Per-site PHP limits | Yes | Yes — `.user.ini` managed block per PHP website: memory_limit, upload_max_filesize, post_max_size, max_execution_time, display_errors (validated, existing lines preserved) |

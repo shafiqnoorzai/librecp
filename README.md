@@ -153,7 +153,7 @@ Then open the panel URL and create the administrator account. Setup only works o
 | --- | --- |
 | `VPSDECK_DOMAIN` | Panel FQDN for Caddy HTTPS reverse proxy |
 | `VPSDECK_ACME_EMAIL` | ACME account email for that site |
-| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.39.0`); `latest` follows GitHub's newest release |
+| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.40.0`); `latest` follows GitHub's newest release |
 | `VPSDECK_BIN` | Install this local binary instead of downloading |
 | `VPSDECK_SKIP_DOCKER=1` | Skip Docker / Compose packages |
 | `VPSDECK_SKIP_PHP=1` | Skip PHP-FPM and common PHP extensions |
@@ -330,7 +330,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for request flow, schema and sy
 
 ## Limitations & roadmap
 
-VPSDeck 0.39.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
+VPSDeck 0.40.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
 
 - No 2FA, API tokens, multi-user roles/resellers, web terminal, cron editor or firewall/fail2ban rule editor.
 - The file manager is intentionally limited to `VPSDECK_WEB_ROOT` and static/PHP site roots; it does not browse the whole server filesystem, and there is no archive/zip extraction or folder download yet.
@@ -348,7 +348,7 @@ The feature set was cross-checked against [CloudPanel](https://www.cloudpanel.io
 
 ## Project status
 
-VPSDeck 0.39.0 was built and verified on Debian 13:
+VPSDeck 0.40.0 was built and verified on Debian 13:
 
 - `go test ./...` passes across `integrations`, `panel`, `store` and `system`; `go vet` and `gofmt` are clean.
 - The embedded UI was driven in headless Chromium across every page and flow with zero console or network errors, including file-manager create/edit/upload/conflict/rename/delete flows, light/dark themes and a 390×844 mobile viewport.
@@ -356,6 +356,13 @@ VPSDeck 0.39.0 was built and verified on Debian 13:
 - `scripts/install.sh` passed `bash -n` and its download/checksum URLs match the published release assets; it has not been executed end-to-end on a clean VPS from this environment. Run it on a fresh Debian/Ubuntu VPS (or a snapshot) first and report anything it misses.
 
 ## Changelog
+
+### 0.40.0
+
+- **Website HTTP health checks:** VPSDeck probes every active website with an HTTP GET — every 60 s from the background monitor, or immediately with the new **Check health** button (`POST /api/sites/health/check`). 2xx/3xx = Up (TLS verification is skipped so Caddy internal/self-signed certificates still count), any other status or a connection error = Down. Results (URL, status, latency, error, consecutive failures, last OK) are stored in the new `site_health` table and returned as `health` from `GET /api/sites`; the Websites table shows a new **Health** column with an “Up · N ms” or “Down” badge.
+- **Website-down alerts:** with notifications enabled and **Website down (HTTP health checks)** turned on, two consecutive failures send a “Website down” alert (30-minute cooldown while it stays down); recovery sends “Website recovered”.
+- **Certificate-expiry alerts:** the alert monitor now scans the certificate data (Caddy, Certbot, custom) and alerts for certificates expiring within a configurable window (**Certificate expiry**, default 14 days, 1–90), re-alerting at most daily, and sends a “Certificate alert cleared” message when the certificate is renewed or removed.
+- New notification settings: `event_cert_expiring`, `event_site_down`, `cert_expiry_days`. `StartSiteHealthMonitor` runs beside the backup scheduler and alert monitor. Tests: `TestSiteHealthChecksAndAlerts`, `TestCertificateExpiryAlerts`; the Chromium flow covers the Health column, Check health button and the new notification fields.
 
 ### 0.39.0
 

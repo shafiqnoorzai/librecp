@@ -267,6 +267,9 @@ func (s *Server) handleSiteDNSCheck(w http.ResponseWriter, r *http.Request) {
 	expectedMail := ""
 	if mailDomain {
 		expectedMail = "mail." + domain
+		if host := s.mailHostname(); host != "" {
+			expectedMail = host
+		}
 	}
 	res := dnsCheckResult{Domain: domain, ServerIPs: serverIPs, MailDomain: mailDomain, Checks: []dnsCheck{}}
 	for _, a := range strings.Split(site.Aliases, ",") {

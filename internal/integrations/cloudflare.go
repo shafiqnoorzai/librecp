@@ -26,12 +26,13 @@ type CFZone struct {
 }
 
 type CFRecord struct {
-	ID      string `json:"id,omitempty"`
-	Type    string `json:"type"`
-	Name    string `json:"name"`
-	Content string `json:"content"`
-	TTL     int    `json:"ttl"`
-	Proxied bool   `json:"proxied"`
+	ID       string `json:"id,omitempty"`
+	Type     string `json:"type"`
+	Name     string `json:"name"`
+	Content  string `json:"content"`
+	TTL      int    `json:"ttl"`
+	Proxied  bool   `json:"proxied"`
+	Priority int    `json:"priority,omitempty"`
 }
 
 type CFTLS struct {
@@ -161,12 +162,13 @@ func (c *Cloudflare) UpdateRecord(ctx context.Context, zoneID string, rec CFReco
 		rec.TTL = 1
 	}
 	payload := struct {
-		Type    string `json:"type"`
-		Name    string `json:"name"`
-		Content string `json:"content"`
-		TTL     int    `json:"ttl"`
-		Proxied bool   `json:"proxied"`
-	}{rec.Type, rec.Name, rec.Content, rec.TTL, rec.Proxied}
+		Type     string `json:"type"`
+		Name     string `json:"name"`
+		Content  string `json:"content"`
+		TTL      int    `json:"ttl"`
+		Proxied  bool   `json:"proxied"`
+		Priority int    `json:"priority,omitempty"`
+	}{rec.Type, rec.Name, rec.Content, rec.TTL, rec.Proxied, rec.Priority}
 	var out CFRecord
 	if err := c.call(ctx, http.MethodPatch, "/zones/"+zoneID+"/dns_records/"+rec.ID, payload, &out); err != nil {
 		return CFRecord{}, err

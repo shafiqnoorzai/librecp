@@ -1,11 +1,13 @@
 package panel
 
 import (
+	"context"
 	"fmt"
 	"net/http"
 	"path/filepath"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
 	"github.com/shafiqnoorzai/vpsdeck/internal/store"
@@ -29,6 +31,58 @@ type mailDNSRequirement struct {
 func (s *Server) mailHostname() string {
 	h, _ := s.store.GetSetting("mail_hostname")
 	return h
+}
+
+// cfDNSRecordsAsStore converts Cloudflare zone records into the relative-name
+// DNSRecord shape used by mailDNSRequirements (surrounding TXT quotes stripped).
+func cfDNSRecordsAsStore(zoneName string, recs []integrations.CFRecord) []store.DNSRecord {
+	zone := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(zoneName), "."))
+	out := make([]store.DNSRecord, 0, len(recs))
+	for _, r := range recs {
+		name := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(r.Name), "."))
+		rel := name
+		if name == zone {
+			rel = "@"
+		} else if strings.HasSuffix(name, "."+zone) {
+			rel = strings.TrimSuffix(name, "."+zone)
+		}
+		content := strings.TrimSpace(r.Content)
+		if len(content) >= 2 && content[0] == '"' && content[len(content)-1] == '"' {
+			content = content[1 : len(content)-1]
+		}
+		out = append(out, store.DNSRecord{Name: rel, Type: strings.ToUpper(strings.TrimSpace(r.Type)), Content: content})
+	}
+	return out
+}
+
+// cloudflareMailRecords finds the Cloudflare zone that hosts domain and returns
+// its DNS records converted for mailDNSRequirements. ok is false when
+// Cloudflare is not connected, the domain is not inside a visible zone, or the
+// zone records could not be listed.
+func (s *Server) cloudflareMailRecords(ctx context.Context, domain string) (*integrations.Cloudflare, *integrations.CFZone, []store.DNSRecord, bool) {
+	token, _ := s.store.GetSetting(cloudflareTokenKey)
+	if strings.TrimSpace(token) == "" {
+		return nil, nil, nil, false
+	}
+	ctx, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	cf, err := s.cloudflareAPIClient()
+	if err != nil {
+		return nil, nil, nil, false
+	}
+	zones, err := cf.ListZones(ctx)
+	if err != nil {
+		return nil, nil, nil, false
+	}
+	zone := matchCloudflareZone(zones, domain)
+	if zone == nil {
+		return cf, nil, nil, false
+	}
+	recs, err := cf.ListRecords(ctx, zone.ID)
+	if err != nil {
+		return cf, zone, nil, false
+	}
+	return cf, zone, cfDNSRecordsAsStore(zone.Name, recs), true
 }
 
 func mailDNSRequirements(domain, hostname, dkimSelector, dkimKey string, dnsRecords []store.DNSRecord, serverIP string, zoneManaged bool) []mailDNSRequirement {
@@ -100,16 +154,22 @@ func (s *Server) handleEmailOverview(w http.ResponseWriter, r *http.Request) {
 
 	type domainView struct {
 		store.MailDomain
-		DNS []mailDNSRequirement `json:"dns"`
+		DNS         []mailDNSRequirement `json:"dns"`
+		DNSProvider string               `json:"dns_provider"` // bind, cloudflare, external
 	}
 	views := make([]domainView, 0, len(domains))
 	for _, md := range domains {
-		v := domainView{MailDomain: md}
+		v := domainView{MailDomain: md, DNSProvider: "external"}
 		zoneManaged := false
 		var records []store.DNSRecord
 		if d, err := s.store.DomainByName(md.Domain); err == nil {
 			zoneManaged = true
+			v.DNSProvider = "bind"
 			records, _ = s.store.ListDNSRecords(d.ID)
+		} else if _, zone, cfRecs, ok := s.cloudflareMailRecords(ctx, md.Domain); ok && zone != nil {
+			zoneManaged = true
+			v.DNSProvider = "cloudflare"
+			records = cfRecs
 		}
 		// If the mail hostname belongs to a different managed zone, pull its A record too.
 		hostnameInDomain := hostname == md.Domain || strings.HasSuffix(hostname, "."+md.Domain)
@@ -257,12 +317,12 @@ func (s *Server) handleConfigureMailDNS(w http.ResponseWriter, r *http.Request) 
 		s.fail(w, http.StatusBadRequest, "Deploy the mail server first so VPSDeck knows its hostname.")
 		return
 	}
+	md, _ := s.store.MailDomainByName(domain)
 	zd, err := s.store.DomainByName(domain)
 	if err != nil {
-		s.fail(w, http.StatusBadRequest, domain+" is not in Domains, so VPSDeck does not manage its DNS zone. Add the domain under Domains first, or create the records shown at your DNS provider.")
+		s.configureMailDNSCloudflare(w, r, domain, md, hostname)
 		return
 	}
-	md, _ := s.store.MailDomainByName(domain)
 	recs, _ := s.store.ListDNSRecords(zd.ID)
 	reqs := mailDNSRequirements(domain, hostname, md.DKIMSelector, md.DKIMPublicKey, recs, system.PrimaryIPv4(), true)
 	created := []string{}
@@ -304,6 +364,73 @@ func (s *Server) handleConfigureMailDNS(w http.ResponseWriter, r *http.Request) 
 	}
 	s.audit(r, "email.dns", domain, "success", message)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "created": created, "skipped": skipped, "warning": warning, "message": message})
+}
+
+// configureMailDNSCloudflare publishes missing mail DNS records (MX, SPF,
+// DMARC, DKIM) into the Cloudflare zone that hosts a mail domain, for domains
+// that are not managed by VPSDeck's local BIND DNS.
+func (s *Server) configureMailDNSCloudflare(w http.ResponseWriter, r *http.Request, domain string, md store.MailDomain, hostname string) {
+	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
+	defer cancel()
+	cf, zone, records, ok := s.cloudflareMailRecords(ctx, domain)
+	if cf == nil {
+		if token, _ := s.store.GetSetting(cloudflareTokenKey); strings.TrimSpace(token) != "" {
+			s.fail(w, http.StatusBadGateway, "Could not reach Cloudflare to look up the zone for "+domain+".")
+			return
+		}
+		s.fail(w, http.StatusBadRequest, domain+" is not in Domains (VPSDeck's local DNS) and Cloudflare is not connected. Add the domain under Domains first, connect Cloudflare, or create the records shown at your DNS provider.")
+		return
+	}
+	if zone == nil {
+		s.fail(w, http.StatusBadRequest, domain+" is not in Domains (VPSDeck's local DNS) and no matching Cloudflare zone was found. Add the domain under Domains first, or create the records shown at your DNS provider.")
+		return
+	}
+	if !ok {
+		s.fail(w, http.StatusBadGateway, "Could not list Cloudflare DNS records for "+domain+".")
+		return
+	}
+	reqs := mailDNSRequirements(domain, hostname, md.DKIMSelector, md.DKIMPublicKey, records, system.PrimaryIPv4(), true)
+	created := []string{}
+	skipped := []string{}
+	errs := []string{}
+	for _, req := range reqs {
+		if req.Present {
+			skipped = append(skipped, req.Name+" "+req.Type+" (already present)")
+			continue
+		}
+		if !req.Manageable || req.Content == "" {
+			skipped = append(skipped, req.Name+" "+req.Type+" (manage at your DNS provider)")
+			continue
+		}
+		name := req.Name
+		if name == "@" || name == "" {
+			name = zone.Name
+		} else {
+			name = name + "." + zone.Name
+		}
+		rec := integrations.CFRecord{Type: req.Type, Name: name, Content: req.Content, TTL: 1, Proxied: false, Priority: req.Priority}
+		if _, cerr := cf.CreateRecord(ctx, zone.ID, rec); cerr != nil {
+			errs = append(errs, fmt.Sprintf("%s %s: %v", req.Name, req.Type, cerr))
+			continue
+		}
+		created = append(created, req.Name+" "+req.Type)
+	}
+	message := "All required mail DNS records already exist in Cloudflare zone " + zone.Name + "."
+	if len(created) > 0 {
+		message = fmt.Sprintf("Added %d DNS record(s) to Cloudflare zone %s.", len(created), zone.Name)
+	}
+	if len(errs) > 0 {
+		message += fmt.Sprintf(" %d record(s) failed.", len(errs))
+	}
+	status := "success"
+	if len(errs) > 0 && len(created) == 0 {
+		status = "failed"
+	}
+	s.audit(r, "email.dns", domain, status, message)
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok": len(errs) == 0, "created": created, "skipped": skipped, "errors": errs,
+		"provider": "cloudflare", "zone": zone.Name, "message": message,
+	})
 }
 
 func (s *Server) handleAddMailbox(w http.ResponseWriter, r *http.Request) {

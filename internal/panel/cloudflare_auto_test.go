@@ -12,12 +12,13 @@ import (
 )
 
 type cfMockRecord struct {
-	ID      string `json:"id"`
-	Type    string `json:"type"`
-	Name    string `json:"name"`
-	Content string `json:"content"`
-	TTL     int    `json:"ttl"`
-	Proxied bool   `json:"proxied"`
+	ID       string `json:"id"`
+	Type     string `json:"type"`
+	Name     string `json:"name"`
+	Content  string `json:"content"`
+	TTL      int    `json:"ttl"`
+	Proxied  bool   `json:"proxied"`
+	Priority int    `json:"priority,omitempty"`
 }
 
 func TestCloudflareAutoDNSOnSiteLifecycle(t *testing.T) {

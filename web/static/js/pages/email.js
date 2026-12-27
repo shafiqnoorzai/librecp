@@ -30,6 +30,7 @@ function reqRowHTML(req) {
 
 function dnsPanelHTML(d) {
   const reqs = d.dns || [];
+  const provider = d.dns_provider || "bind";
   const missingDKIM = !d.dkim_public_key;
   const mx = reqs.find((r) => r.key === "mx");
   const zoneManaged = mx ? mx.manageable : false;
@@ -54,17 +55,17 @@ function dnsPanelHTML(d) {
   const allDone = zoneManaged && !addable && !missingDKIM;
   let actionRow = "";
   if (zoneManaged && addable) {
-    actionRow += `<button type="button" class="btn btn-sm ${canAdd ? "btn-primary" : ""}" data-mail-dns="${esc(d.domain)}" ${canAdd ? "" : "disabled"}>${icon("plus")}Add missing records to zone</button>`;
+    actionRow += `<button type="button" class="btn btn-sm ${canAdd ? "btn-primary" : ""}" data-mail-dns="${esc(d.domain)}" ${canAdd ? "" : "disabled"}>${icon("plus")}${provider === "cloudflare" ? "Add missing records to Cloudflare" : "Add missing records to zone"}</button>`;
   }
   if (allDone) actionRow += `<span class="badge badge-green">${icon("check")}All records are in this zone</span>`;
   if (!zoneManaged) actionRow += `<span class="badge">External DNS</span>`;
   const noteText = !zoneManaged
     ? "Copy each value into the DNS provider that hosts this domain."
     : allDone
-      ? "MX, SPF, DMARC, DKIM and the mail host A record are published for this domain."
+      ? (provider === "cloudflare" ? "MX, SPF, DMARC and DKIM are published in the Cloudflare zone." : "MX, SPF, DMARC, DKIM and the mail host A record are published for this domain.")
       : missingDKIM && !addable
         ? "Generate the DKIM key, then add the remaining records to the zone."
-        : "Adds missing A, MX, SPF, DMARC and DKIM records to this domain's DNS zone, then applies BIND.";
+        : (provider === "cloudflare" ? "Adds missing MX, SPF, DMARC and DKIM records to the Cloudflare zone." : "Adds missing A, MX, SPF, DMARC and DKIM records to this domain's DNS zone, then applies BIND.");
   return `<section class="panel">
     <div class="panel-head">
       <div class="panel-title-row"><div class="panel-title">Email DNS records</div><div class="panel-sub">Everything ${esc(d.domain)} needs to send and receive mail</div></div>
@@ -437,7 +438,8 @@ async function configureMailDNS(domainName, btn) {
   try {
     const res = await api(`/email/domains/${encodeURIComponent(domainName)}/dns`, { method: "POST" });
     if (res.warning) toast(`Records saved in VPSDeck, but publishing failed: ${res.warning}`, "warn");
-    toast(res.message || "DNS records updated.", res.created && res.created.length ? "success" : "info");
+    if (res.errors && res.errors.length) toast(`${res.message || "DNS records update failed"} ${res.errors.slice(0, 3).join("; ")}`, "error", 9000);
+    else toast(res.message || "DNS records updated.", res.created && res.created.length ? "success" : "info");
     await reload(domainName);
   } catch (err) {
     toast(err.message, "error");

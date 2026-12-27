@@ -160,6 +160,10 @@ flowchart LR
 
 - **Create/delete (0.25.0):** `CloudAPI.Options` loads regions/sizes/images/SSH keys per provider; `CloudAPI.CreateServer` validates the name and IDs and maps to each provider's create API; `CloudAPI.DeleteServer` destroys by ID. Panel handlers `handleCloudProviderOptions`, `handleCloudCreateServer`, `handleCloudDeleteServer` expose the options/create/delete endpoints and audit actions. Frontend `providers.js` adds Create server modal dropdowns and typed-confirmation Delete buttons; tests `TestCloudProviderOptionsCreateDelete`, `TestCloudProviderCreateDeleteAPI`.
 
+### Scoped tokens and sessions
+
+- `api_tokens.scopes` is stored comma-separated and exposed as a JSON array. `panel/roles.go` implements `sessionFromAPIToken` returning scopes and `tokenScopeAllowed`; `auth.go` applies role checks then scope checks before CSRF (bearer requests skip CSRF). `panel/sessions.go` + `store/session_info.go` list non-expired sessions with 16-char hash prefixes and support revoke by prefix (own user unless admin), revoke-others, and current-session protection. Settings UI adds scope checkboxes, permissions column, Active sessions panel and revoke actions; tests `TestScopedAPITokens`, `TestActiveSessionsListAndRevoke`.
+
 ### Secrets and restore internals
 
 - `internal/store/secrets.go`: key loading (`VPSDECK_SECRET_KEY` or `<dataDir>/secret.key` 0600), AES-256-GCM `sealSecret`/`openSecret` (`enc:v1:` prefix), sensitive-key matching (password/passphrase/secret/token + `notifications` JSON), legacy settings and remote-server token migration at `Open`. Store `GetSetting`/`SetSetting` and remote-server methods encrypt/decrypt transparently.

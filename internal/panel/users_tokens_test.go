@@ -35,7 +35,7 @@ func TestUsersRolesAndAPITokens(t *testing.T) {
 	opClient.expect("PUT", "/api/users/"+itoaTest(viewerID), map[string]any{"role": "operator"}, 403)
 	opClient.expect("POST", "/api/security/firewall/disable", map[string]any{}, 403)
 	// Operator can manage their own API tokens and use them without CSRF.
-	opToken := opClient.expect("POST", "/api/tokens", map[string]any{"name": "ops-ci", "expires_days": 30}, 201)
+	opToken := opClient.expect("POST", "/api/tokens", map[string]any{"name": "ops-ci", "expires_days": 30, "scopes": []string{"backups"}}, 201)
 	opRaw, _ := opToken["token"].(string)
 	if !strings.HasPrefix(opRaw, "vpsd_") || len(opRaw) < 40 {
 		t.Fatalf("unexpected token format: %q", opRaw)
@@ -68,7 +68,7 @@ func TestUsersRolesAndAPITokens(t *testing.T) {
 	viewClient.expect("GET", "/api/files/roots", nil, 200)
 	viewClient.expect("POST", "/api/files/mkdir", map[string]any{"root": "base", "path": "nope"}, 403)
 	viewClient.expect("GET", "/api/users", nil, 403)
-	vToken := viewClient.expect("POST", "/api/tokens", map[string]any{"name": "view-token"}, 201)
+	vToken := viewClient.expect("POST", "/api/tokens", map[string]any{"name": "view-token", "scopes": []string{"read", "sites"}}, 201)
 	vRaw := vToken["token"].(string)
 	status, raw, _ = viewClient.raw("POST", "/api/files/mkdir", map[string]any{"root": "base", "path": "nope"}, "", map[string]string{"Authorization": "Bearer " + vRaw})
 	if status != 403 {
@@ -86,7 +86,7 @@ func TestUsersRolesAndAPITokens(t *testing.T) {
 	}
 
 	// Admin token works without CSRF; revocation takes effect immediately.
-	tokRes := admin.expect("POST", "/api/tokens", map[string]any{"name": "admin-ci", "expires_days": 90}, 201)
+	tokRes := admin.expect("POST", "/api/tokens", map[string]any{"name": "admin-ci", "expires_days": 90, "scopes": []string{"read", "backups"}}, 201)
 	adminRaw := tokRes["token"].(string)
 	tokID := int(m(tokRes["item"])["id"].(float64))
 	status, raw, _ = admin.raw("POST", "/api/backups", map[string]any{"kind": "panel"}, "", map[string]string{"Authorization": "Bearer " + adminRaw})

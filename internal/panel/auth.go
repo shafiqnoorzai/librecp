@@ -78,12 +78,17 @@ func (s *Server) sessionFromRequest(r *http.Request) *store.Session {
 func (s *Server) auth(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		// Bearer API token authentication (no cookie, no CSRF).
-		if sess, ok := s.sessionFromAPIToken(r); ok {
+		if sess, scopes, ok := s.sessionFromAPIToken(r); ok {
 			if allowed, msg := s.roleAllowed(r, sess.User.Role); !allowed {
 				writeError(w, http.StatusForbidden, msg)
 				return
 			}
+			if allowed, msg := tokenScopeAllowed(r, scopes); !allowed {
+				writeError(w, http.StatusForbidden, msg)
+				return
+			}
 			ctx := context.WithValue(withSession(r.Context(), sess), tokenAuthKey, true)
+			ctx = context.WithValue(ctx, tokenScopeKey, scopes)
 			next.ServeHTTP(w, r.WithContext(ctx))
 			return
 		}

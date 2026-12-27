@@ -173,8 +173,31 @@ func (s *Server) handleListTokens(w http.ResponseWriter, r *http.Request) {
 }
 
 type createTokenRequest struct {
-	Name        string `json:"name"`
-	ExpiresDays int    `json:"expires_days"`
+	Name        string   `json:"name"`
+	ExpiresDays int      `json:"expires_days"`
+	Scopes      []string `json:"scopes"`
+}
+
+var validTokenScopes = map[string]bool{"read": true, "sites": true, "backups": true, "cloud": true}
+
+func normalizeTokenScopes(raw []string) ([]string, error) {
+	out := []string{}
+	seen := map[string]bool{}
+	for _, s := range raw {
+		s = strings.ToLower(strings.TrimSpace(s))
+		if s == "" || seen[s] {
+			continue
+		}
+		if !validTokenScopes[s] {
+			return nil, fmt.Errorf("unknown token scope %q (valid: read, sites, backups, cloud)", s)
+		}
+		seen[s] = true
+		out = append(out, s)
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("select at least one permission for the token")
+	}
+	return out, nil
 }
 
 func (s *Server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
@@ -193,6 +216,11 @@ func (s *Server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusBadRequest, "Expiry must be between 1 and 365 days (or 0 for no expiry).")
 		return
 	}
+	scopes, err := normalizeTokenScopes(req.Scopes)
+	if err != nil {
+		s.fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
 	randPart, err := randomToken(32)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "Could not generate a token.")
@@ -205,7 +233,7 @@ func (s *Server) handleCreateToken(w http.ResponseWriter, r *http.Request) {
 		expires = time.Now().AddDate(0, 0, req.ExpiresDays).Unix()
 	}
 	stored, err := s.store.CreateAPIToken(store.APIToken{
-		UserID: sess.User.ID, Name: req.Name, Prefix: prefix, TokenHash: hashToken(plain), ExpiresAt: expires,
+		UserID: sess.User.ID, Name: req.Name, Prefix: prefix, TokenHash: hashToken(plain), Scopes: scopes, ExpiresAt: expires,
 	})
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "Could not save the API token.")

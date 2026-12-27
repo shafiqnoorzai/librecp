@@ -30,13 +30,41 @@ function kvRows(s) {
   return rows.map(([k, v]) => `<div class="kv-row"><span class="kv-key">${esc(k)}</span><span class="kv-val">${esc(v)}</span></div>`).join("");
 }
 
+const TOKEN_SCOPES = {
+  read: { label: "Read-only", badge: "badge-teal", desc: "GET access to all panel data" },
+  sites: { label: "Sites", badge: "badge-blue", desc: "Websites, files, domains, DNS, cron, apps" },
+  backups: { label: "Backups", badge: "badge-amber", desc: "Create, download, restore, off-site backups" },
+  cloud: { label: "Cloud", badge: "badge-violet", desc: "Cloudflare, cloud providers, remote servers" },
+};
+
+function scopesBadges(scopes) {
+  const list = Array.isArray(scopes) ? scopes : [];
+  if (!list.length) return `<span class="muted">—</span>`;
+  return `<div class="row wrap" style="gap:4px">${list.map((s) => { const info = TOKEN_SCOPES[s]; return `<span class="badge ${info?.badge || "badge-mono"}" title="${esc(info?.desc || s)}">${esc(info?.label || s)}</span>`; }).join("")}</div>`;
+}
+
+function sessionsHTML(items, canViewAll) {
+  if (!items || items.length === 0) return `<p class="form-note">No active sessions.</p>`;
+  return `<div class="table-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="data">
+    <thead><tr>${canViewAll ? "<th>User</th>" : ""}<th>Device / browser</th><th>IP address</th><th>Signed in</th><th>Expires</th><th class="right">Actions</th></tr></thead>
+    <tbody>${items.map((s) => `<tr>
+      ${canViewAll ? `<td><span class="cell-title">${esc(s.username)}</span></td>` : ""}
+      <td><span class="mono" style="font-size:11px;display:block;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(s.user_agent || "")}">${esc(s.user_agent || "Unknown device")}</span></td>
+      <td><code class="mono">${esc(s.ip || "—")}</code></td>
+      <td><span class="muted nowrap">${esc(fmtDateTime(s.created_at))}</span></td>
+      <td><span class="muted nowrap">${esc(fmtDateTime(s.expires_at))}</span></td>
+      <td><div class="row-actions">${s.current ? `<span class="badge badge-green">This device</span>` : `<button type="button" class="btn btn-sm" data-session-revoke="${esc(s.id)}" data-session-user="${esc(s.username)}">Revoke</button>`}</div></td>
+    </tr>`).join("")}</tbody></table></div>`;
+}
+
 function tokensHTML(items) {
   if (!items || items.length === 0) return `<p class="form-note">No API tokens yet. Tokens are shown once at creation and stored only as SHA-256 hashes.</p>`;
   return `<div class="table-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="data">
-    <thead><tr><th>Name</th><th>Token prefix</th><th>Created</th><th>Last used</th><th>Expires</th><th class="right">Actions</th></tr></thead>
+    <thead><tr><th>Name</th><th>Token prefix</th><th>Permissions</th><th>Created</th><th>Last used</th><th>Expires</th><th class="right">Actions</th></tr></thead>
     <tbody>${items.map((t) => `<tr>
       <td><span class="cell-title">${esc(t.name)}</span></td>
       <td><code class="mono">vpsd_${esc(t.prefix)}…</code></td>
+      <td>${scopesBadges(t.scopes)}</td>
       <td><span class="muted nowrap">${esc(fmtDateTime(t.created_at))}</span></td>
       <td><span class="muted nowrap">${t.last_used_at ? esc(fmtDateTime(t.last_used_at)) : "Never"}</span></td>
       <td><span class="muted nowrap">${t.expires_at ? esc(fmtDateTime(t.expires_at)) : "Never"}</span></td>
@@ -46,8 +74,10 @@ function tokensHTML(items) {
 }
 
 export async function render(view) {
-  const [s, tfa, tokenData] = await Promise.all([api("/settings"), api("/auth/2fa"), api("/tokens")]);
+  const [s, tfa, tokenData, sessionData] = await Promise.all([api("/settings"), api("/auth/2fa"), api("/tokens"), api("/sessions")]);
   const tokens = tokenData.items || [];
+  const sessions = sessionData.items || [];
+  const canViewAllSessions = Boolean(sessionData.can_view_all);
   const u = state.user || {};
   const theme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   view.innerHTML = `
@@ -99,13 +129,24 @@ export async function render(view) {
         </section>
 
         <section class="panel" id="tokens-panel">
-          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">API tokens</div><div class="panel-sub">Bearer tokens for automation and scripts — inherits your role (${esc((u.role || "admin").toLowerCase())})</div></div><span class="badge badge-mono">${tokens.length} token${tokens.length === 1 ? "" : "s"}</span></div>
+          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">API tokens</div><div class="panel-sub">Bearer tokens for automation and scripts — scoped to the permissions you choose, further limited by your role (${esc((u.role || "admin").toLowerCase())})</div></div><span class="badge badge-mono">${tokens.length} token${tokens.length === 1 ? "" : "s"}</span></div>
           <div class="panel-body">
             <div class="row wrap" style="margin-bottom:12px;gap:8px">
               <button type="button" class="btn btn-sm btn-primary" data-token-create>${icon("plus")}Create API token</button>
-              <span class="form-note">Send as <code>Authorization: Bearer vpsd_…</code>. Tokens never expire unless you set one, and can be revoked here at any time.</span>
+              <span class="form-note">Send as <code>Authorization: Bearer vpsd_…</code>. Scopes control which endpoints the token can use; revoke here at any time.</span>
             </div>
             ${tokensHTML(tokens)}
+          </div>
+        </section>
+
+        <section class="panel" id="sessions-panel">
+          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Active sessions</div><div class="panel-sub">${canViewAllSessions ? "Signed-in browsers and devices across all users" : "Your signed-in browsers and devices"}</div></div><span class="badge badge-mono">${sessions.length} active</span></div>
+          <div class="panel-body">
+            <div class="row wrap" style="margin-bottom:12px;gap:8px">
+              <button type="button" class="btn btn-sm" data-sessions-revoke-others>${icon("logout")}Sign out other sessions</button>
+              <span class="form-note">Revoking a session signs that browser/device out immediately.</span>
+            </div>
+            ${sessionsHTML(sessions, canViewAllSessions)}
           </div>
         </section>
 
@@ -208,6 +249,8 @@ export async function render(view) {
       if (btn.matches("[data-2fa-disable]")) await open2FADisable(view);
       if (btn.matches("[data-token-create]")) openTokenCreate(view);
       if (btn.matches("[data-token-delete]")) await deleteToken(view, btn.dataset.tokenDelete, btn.dataset.tokenName);
+      if (btn.matches("[data-session-revoke]")) await revokeSession(view, btn.dataset.sessionRevoke, btn.dataset.sessionUser);
+      if (btn.matches("[data-sessions-revoke-others]")) await revokeOtherSessions(view);
     });
   }
 }
@@ -217,6 +260,12 @@ function openTokenCreate(view) {
     <div class="form-error" id="token-error" role="alert"></div>
     <div class="field"><label for="tok-name">Token name</label><input class="input" id="tok-name" maxlength="60" placeholder="e.g. deploy script, monitoring" autocomplete="off"><div class="hint">A label to recognise where this token is used.</div></div>
     <div class="field"><label for="tok-expires">Expires</label><select class="input" id="tok-expires"><option value="30">30 days</option><option value="90" selected>90 days</option><option value="365">1 year</option><option value="0">Never</option></select></div>
+    <div class="field"><span class="field-label">Permissions</span>
+      <div class="stack" style="gap:8px;margin-top:6px">
+        ${Object.entries(TOKEN_SCOPES).map(([id, info]) => `<label class="check"><input type="checkbox" name="tok-scope" value="${id}" ${id === "read" ? "checked" : ""}><span><strong>${esc(info.label)}</strong> — ${esc(info.desc)}</span></label>`).join("")}
+      </div>
+      <div class="hint">Choose at least one permission. Token access is also limited by your account role (viewer stays read-only).</div>
+    </div>
   </form>`;
   const m = openModal({
     title: "Create API token",
@@ -232,9 +281,11 @@ function openTokenCreate(view) {
     hideFormError(err);
     const name = m.bodyEl.querySelector("#tok-name").value.trim();
     if (!name) { showFormError(err, "Enter a name for the token."); return; }
+    const scopes = [...m.bodyEl.querySelectorAll('input[name="tok-scope"]:checked')].map((x) => x.value);
+    if (!scopes.length) { showFormError(err, "Select at least one permission."); return; }
     setBusy(save, true, "Creating…");
     try {
-      const res = await api("/tokens", { method: "POST", body: { name, expires_days: Number(m.bodyEl.querySelector("#tok-expires").value) } });
+      const res = await api("/tokens", { method: "POST", body: { name, expires_days: Number(m.bodyEl.querySelector("#tok-expires").value), scopes } });
       m.close();
       await render(view);
       showCredentials({
@@ -248,6 +299,40 @@ function openTokenCreate(view) {
       showFormError(err, e.message || "Could not create the token.");
     }
   });
+}
+
+async function revokeSession(view, id, username) {
+  const ok = await confirmDialog({
+    title: "Revoke session?",
+    message: `Sign out this session${username ? ` for <strong>${esc(username)}</strong>` : ""}? That browser/device will need to sign in again immediately.`,
+    confirmText: "Revoke session",
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    const res = await api(`/sessions/${id}`, { method: "DELETE" });
+    toast(res.message || "Session revoked.");
+    await render(view);
+  } catch (e) {
+    toast(e.message || "Could not revoke session.", "error");
+  }
+}
+
+async function revokeOtherSessions(view) {
+  const ok = await confirmDialog({
+    title: "Sign out other sessions?",
+    message: "All other signed-in browsers/devices for your account will be signed out. Your current session stays active.",
+    confirmText: "Sign out others",
+    danger: true,
+  });
+  if (!ok) return;
+  try {
+    const res = await api("/sessions/revoke-others", { method: "POST", body: {} });
+    toast(res.message || "Other sessions signed out.");
+    await render(view);
+  } catch (e) {
+    toast(e.message || "Could not revoke other sessions.", "error");
+  }
 }
 
 async function deleteToken(view, id, name) {

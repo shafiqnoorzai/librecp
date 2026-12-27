@@ -153,7 +153,7 @@ Then open the panel URL and create the administrator account. Setup only works o
 | --- | --- |
 | `VPSDECK_DOMAIN` | Panel FQDN for Caddy HTTPS reverse proxy |
 | `VPSDECK_ACME_EMAIL` | ACME account email for that site |
-| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.26.0`); `latest` follows GitHub's newest release |
+| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.27.0`); `latest` follows GitHub's newest release |
 | `VPSDECK_BIN` | Install this local binary instead of downloading |
 | `VPSDECK_SKIP_DOCKER=1` | Skip Docker / Compose packages |
 | `VPSDECK_SKIP_PHP=1` | Skip PHP-FPM and common PHP extensions |
@@ -326,7 +326,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for request flow, schema and sy
 
 ## Limitations & roadmap
 
-VPSDeck 0.26.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
+VPSDeck 0.27.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
 
 - No 2FA, API tokens, multi-user roles/resellers, web terminal, cron editor or firewall/fail2ban rule editor.
 - The file manager is intentionally limited to `VPSDECK_WEB_ROOT` and static/PHP site roots; it does not browse the whole server filesystem, and there is no archive/zip extraction or folder download yet.
@@ -344,7 +344,7 @@ The feature set was cross-checked against [CloudPanel](https://www.cloudpanel.io
 
 ## Project status
 
-VPSDeck 0.26.0 was built and verified on Debian 13:
+VPSDeck 0.27.0 was built and verified on Debian 13:
 
 - `go test ./...` passes across `integrations`, `panel`, `store` and `system`; `go vet` and `gofmt` are clean.
 - The embedded UI was driven in headless Chromium across every page and flow with zero console or network errors, including file-manager create/edit/upload/conflict/rename/delete flows, light/dark themes and a 390×844 mobile viewport.
@@ -352,6 +352,12 @@ VPSDeck 0.26.0 was built and verified on Debian 13:
 - `scripts/install.sh` passed `bash -n` and its download/checksum URLs match the published release assets; it has not been executed end-to-end on a clean VPS from this environment. Run it on a fresh Debian/Ubuntu VPS (or a snapshot) first and report anything it misses.
 
 ## Changelog
+
+### 0.27.0
+
+- **Scoped API tokens:** new token permissions — **Read-only** (`read`: safe GET/HEAD on everything permitted by the owner’s role), **Sites** (`sites`: `/api/sites*`, `/api/files*`, `/api/domains*`, `/api/dns*`, `/api/cron*`, `/api/apps*`), **Backups** (`backups`: `/api/backups*` including off-site upload/download/restore) and **Cloud** (`cloud`: `/api/cloud-providers*`, `/api/cloudflare*`, `/api/remote-servers*`). Token effective permission = intersection of owner role and token scopes; `/api/auth/me` always readable. `/api/tokens` requires at least one valid scope; list responses include scopes. Existing tokens are migrated with all four scopes.
+- **Active sessions list + revoke:** Settings gains an Active sessions panel showing device/user agent, IP, sign-in time and expiry, with a “This device” badge for the current session. Admins see all users’ sessions; others see their own. Revoke any individual session immediately (16-char session ID prefix, no token hashes exposed) and **Sign out other sessions**. APIs: `GET /api/sessions`, `DELETE /api/sessions/{id}`, `POST /api/sessions/revoke-others`; audited as `session.revoke` / `session.revoke_others`. Viewer accounts can manage/revoke their own sessions.
+- New `api_tokens.scopes` column; tests for scope enforcement, role+scope intersection, token list redaction, session listing/revocation/self-service/audit. Version 0.27.0.
 
 ### 0.26.0
 

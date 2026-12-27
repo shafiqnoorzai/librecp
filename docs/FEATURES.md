@@ -21,7 +21,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 
 ## Feature matrix
 
-| Capability | Common in panels | VPSDeck 0.26.0 |
+| Capability | Common in panels | VPSDeck 0.27.0 |
 | --- | --- | --- |
 | Static, PHP and reverse-proxy websites | Yes | Yes — Caddy blocks with validation and rollback |
 | Automatic HTTPS / custom certificates | Yes | Yes — Let's Encrypt via Caddy, internal, custom files, or HTTP only |
@@ -29,7 +29,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | DNS records and zone export | Yes | Yes — A, AAAA, CNAME, MX, TXT, NS, SRV, CAA; BIND zone render, check, reload, export |
 | Domain renewal tracking | Sometimes | Yes — registrar, expiry, nameservers, notes; expiring-soon indicators |
 | Local DNS publishing | Yes (Hestia/Virtualmin) | Yes — BIND 9 with `named-checkzone` validation and atomically restored failures |
-| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.26.0 — zone export and copy-ready records provided instead |
+| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.27.0 — zone export and copy-ready records provided instead |
 | Docker containers (run, start/stop, logs, inspect) | Yes | Yes — with CPU/memory stats and masked secret env vars |
 | Docker Compose stacks | Yes (Coolify/1Panel) | Yes — managed stacks with validated deploy, edit/redeploy, restart, down and remove |
 | Images, volumes, networks | Yes | Yes — list, pull/create, remove |
@@ -53,7 +53,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | Git deployment / staging | Yes | Git deploy per static/PHP website: repo URL + branch, clone on empty root, fetch/reset on later deploys, last commit/status; no separate staging environment yet |
 | Mail deliverability | Yes | Deliverability page: SPF, DKIM, DMARC policy, MX, A/AAAA, PTR checks per mail domain + Postfix queue status |
 | Multi-server management | Yes | Servers page: local + remote VPSDeck instances over the REST API with Bearer tokens, health/version/metrics checks (monitoring/automation foundation; no remote mutations yet) |
-| Users, roles & API tokens | Yes | Yes — Administrator / Operator / Viewer roles enforced server-side, admin Users page, per-user API bearer tokens (hashed, shown once, expiry, revoke) |
+| Users, roles & API tokens | Yes | Yes — Administrator / Operator / Viewer roles enforced server-side, admin Users page, per-user API bearer tokens with scopes (read-only, sites, backups, cloud), expiry and revoke; Active sessions list with per-session revoke and sign out other sessions |
 | Logs viewer | Yes | Yes — Logs page for VPSDeck, Caddy, PHP-FPM, SSH/fail2ban, mail and Docker containers with source picker, filter, auto-refresh and download |
 | Firewall / fail2ban / SSH hardening / unattended updates | Yes | Yes — Security page: UFW rules + enable/disable with SSH guard, SSH drop-in validation/reload/rollback with key safety check, fail2ban jails + unban, unattended-upgrades & pending update counts |
 | 2FA | Yes | Yes — TOTP authenticator apps with ±30s window, 8 one-time recovery codes, two-step login challenge, enable/disable in Settings, audit entries |

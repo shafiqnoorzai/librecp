@@ -9,43 +9,92 @@ import (
 	"github.com/shafiqnoorzai/vpsdeck/internal/store"
 )
 
-const tokenAuthKey ctxKey = 2
+const (
+	tokenAuthKey  ctxKey = 2
+	tokenScopeKey ctxKey = 3
+)
 
-func (s *Server) sessionFromAPIToken(r *http.Request) (*store.Session, bool) {
+func (s *Server) sessionFromAPIToken(r *http.Request) (*store.Session, []string, bool) {
 	h := strings.TrimSpace(r.Header.Get("Authorization"))
 	if h == "" {
-		return nil, false
+		return nil, nil, false
 	}
 	parts := strings.SplitN(h, " ", 2)
 	if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
-		return nil, false
+		return nil, nil, false
 	}
 	raw := strings.TrimSpace(parts[1])
 	if !strings.HasPrefix(raw, "vpsd_") {
-		return nil, false
+		return nil, nil, false
 	}
 	tok, err := s.store.APITokenByHash(hashToken(raw))
 	if err != nil {
-		return nil, false
+		return nil, nil, false
 	}
 	now := s.nowTime().Unix()
 	if tok.ExpiresAt > 0 && tok.ExpiresAt < now {
 		_, _ = s.store.DeleteAPIToken(tok.ID, tok.UserID)
-		return nil, false
+		return nil, nil, false
 	}
 	user, err := s.store.UserByID(tok.UserID)
 	if err != nil {
-		return nil, false
+		return nil, nil, false
 	}
 	_ = s.store.TouchAPIToken(tok.ID)
 	return &store.Session{
 		TokenHash: fmt.Sprintf("token:%d", tok.ID), UserID: user.ID, User: user,
-	}, true
+	}, tok.Scopes, true
 }
 
 func tokenAuthFrom(r *http.Request) bool {
 	v, _ := r.Context().Value(tokenAuthKey).(bool)
 	return v
+}
+
+func tokenScopesFrom(r *http.Request) []string {
+	v, _ := r.Context().Value(tokenScopeKey).([]string)
+	return v
+}
+
+func scopeArea(path string) string {
+	switch {
+	case path == "/api/sites" || strings.HasPrefix(path, "/api/sites/"):
+		return "sites"
+	case strings.HasPrefix(path, "/api/files"), strings.HasPrefix(path, "/api/domains"), strings.HasPrefix(path, "/api/dns"), strings.HasPrefix(path, "/api/cron"), strings.HasPrefix(path, "/api/apps"):
+		return "sites"
+	case strings.HasPrefix(path, "/api/backups"):
+		return "backups"
+	case strings.HasPrefix(path, "/api/cloud-providers"), strings.HasPrefix(path, "/api/cloudflare"), strings.HasPrefix(path, "/api/remote-servers"):
+		return "cloud"
+	}
+	return ""
+}
+
+// tokenScopeAllowed applies the API token's explicit permission scopes.
+//   - read:    GET/HEAD/OPTIONS on any endpoint allowed by the owner's role
+//   - sites:   /api/sites, /api/files, /api/domains, /api/dns, /api/cron, /api/apps
+//   - backups: /api/backups (local + off-site)
+//   - cloud:   /api/cloud-providers, /api/cloudflare, /api/remote-servers
+//
+// /api/auth/me is always readable so clients can verify a token.
+func tokenScopeAllowed(r *http.Request, scopes []string) (bool, string) {
+	has := map[string]bool{}
+	for _, sc := range scopes {
+		has[strings.ToLower(strings.TrimSpace(sc))] = true
+	}
+	method := r.Method
+	safe := method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
+	path := r.URL.Path
+	if path == "/api/auth/me" {
+		return true, ""
+	}
+	if has["read"] && safe {
+		return true, ""
+	}
+	if area := scopeArea(path); area != "" && has[area] {
+		return true, ""
+	}
+	return false, "This API token's permissions do not allow " + method + " " + path + ". Create a token with the required scope (read, sites, backups or cloud)."
 }
 
 func selfServicePath(path string) bool {
@@ -55,6 +104,8 @@ func selfServicePath(path string) bool {
 	case strings.HasPrefix(path, "/api/auth/2fa"):
 		return true
 	case strings.HasPrefix(path, "/api/tokens"):
+		return true
+	case strings.HasPrefix(path, "/api/sessions"):
 		return true
 	}
 	return false

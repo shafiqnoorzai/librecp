@@ -295,6 +295,13 @@ func (s *Store) migrate() error {
 			return fmt.Errorf("migrate backups.%s: %w", col[0], err)
 		}
 	}
+	if err := s.ensureColumn("api_tokens", "scopes", "TEXT NOT NULL DEFAULT ''"); err != nil {
+		return fmt.Errorf("migrate api_tokens.scopes: %w", err)
+	}
+	// Legacy tokens created before scopes existed keep access to all feature scopes.
+	if _, err := s.db.Exec(`UPDATE api_tokens SET scopes = 'read,sites,backups,cloud' WHERE scopes = ''`); err != nil {
+		return fmt.Errorf("migrate legacy api token scopes: %w", err)
+	}
 	return nil
 }
 

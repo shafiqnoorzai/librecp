@@ -150,6 +150,9 @@ func (s *Server) routes() {
 	m.Handle("GET /api/tokens", s.auth(http.HandlerFunc(s.handleListTokens)))
 	m.Handle("POST /api/tokens", s.auth(http.HandlerFunc(s.handleCreateToken)))
 	m.Handle("DELETE /api/tokens/{id}", s.auth(http.HandlerFunc(s.handleDeleteToken)))
+	m.Handle("GET /api/sessions", s.auth(http.HandlerFunc(s.handleListSessions)))
+	m.Handle("DELETE /api/sessions/{id}", s.auth(http.HandlerFunc(s.handleRevokeSession)))
+	m.Handle("POST /api/sessions/revoke-others", s.auth(http.HandlerFunc(s.handleRevokeOtherSessions)))
 
 	m.Handle("GET /api/dashboard", s.auth(http.HandlerFunc(s.handleDashboard)))
 	m.Handle("GET /api/server", s.auth(http.HandlerFunc(s.handleServerPage)))

@@ -1,5 +1,7 @@
 package store
 
+import "strings"
+
 // ListUsers returns all panel users (newest last).
 func (s *Store) ListUsers() ([]User, error) {
 	rows, err := s.db.Query(`SELECT id,username,email,name,password_hash,role,created_at,last_login_at,totp_secret,totp_enabled,recovery_codes FROM users ORDER BY id ASC`)
@@ -52,12 +54,29 @@ func (s *Store) DeleteAllUserSessions(userID int64) error {
 	return err
 }
 
+func encodeTokenScopes(scopes []string) string {
+	return strings.Join(scopes, ",")
+}
+
+func decodeTokenScopes(raw string) []string {
+	out := []string{}
+	for _, s := range strings.Split(raw, ",") {
+		if s = strings.TrimSpace(s); s != "" {
+			out = append(out, s)
+		}
+	}
+	return out
+}
+
 func (s *Store) CreateAPIToken(t APIToken) (APIToken, error) {
 	if t.CreatedAt == 0 {
 		t.CreatedAt = now()
 	}
-	res, err := s.db.Exec(`INSERT INTO api_tokens(user_id,name,prefix,token_hash,created_at,last_used_at,expires_at) VALUES(?,?,?,?,?,?,?)`,
-		t.UserID, t.Name, t.Prefix, t.TokenHash, t.CreatedAt, t.LastUsedAt, t.ExpiresAt)
+	if t.Scopes == nil {
+		t.Scopes = []string{}
+	}
+	res, err := s.db.Exec(`INSERT INTO api_tokens(user_id,name,prefix,token_hash,scopes,created_at,last_used_at,expires_at) VALUES(?,?,?,?,?,?,?,?)`,
+		t.UserID, t.Name, t.Prefix, t.TokenHash, encodeTokenScopes(t.Scopes), t.CreatedAt, t.LastUsedAt, t.ExpiresAt)
 	if err != nil {
 		return APIToken{}, err
 	}
@@ -66,7 +85,7 @@ func (s *Store) CreateAPIToken(t APIToken) (APIToken, error) {
 }
 
 func (s *Store) ListAPITokens(userID int64) ([]APIToken, error) {
-	rows, err := s.db.Query(`SELECT id,user_id,name,prefix,token_hash,created_at,last_used_at,expires_at FROM api_tokens WHERE user_id = ? ORDER BY id DESC`, userID)
+	rows, err := s.db.Query(`SELECT id,user_id,name,prefix,token_hash,scopes,created_at,last_used_at,expires_at FROM api_tokens WHERE user_id = ? ORDER BY id DESC`, userID)
 	if err != nil {
 		return nil, err
 	}
@@ -74,9 +93,11 @@ func (s *Store) ListAPITokens(userID int64) ([]APIToken, error) {
 	out := []APIToken{}
 	for rows.Next() {
 		var t APIToken
-		if err := rows.Scan(&t.ID, &t.UserID, &t.Name, &t.Prefix, &t.TokenHash, &t.CreatedAt, &t.LastUsedAt, &t.ExpiresAt); err != nil {
+		var scopes string
+		if err := rows.Scan(&t.ID, &t.UserID, &t.Name, &t.Prefix, &t.TokenHash, &scopes, &t.CreatedAt, &t.LastUsedAt, &t.ExpiresAt); err != nil {
 			return nil, err
 		}
+		t.Scopes = decodeTokenScopes(scopes)
 		out = append(out, t)
 	}
 	return out, rows.Err()
@@ -84,8 +105,10 @@ func (s *Store) ListAPITokens(userID int64) ([]APIToken, error) {
 
 func (s *Store) APITokenByHash(hash string) (APIToken, error) {
 	var t APIToken
-	err := s.db.QueryRow(`SELECT id,user_id,name,prefix,token_hash,created_at,last_used_at,expires_at FROM api_tokens WHERE token_hash = ?`, hash).
-		Scan(&t.ID, &t.UserID, &t.Name, &t.Prefix, &t.TokenHash, &t.CreatedAt, &t.LastUsedAt, &t.ExpiresAt)
+	var scopes string
+	err := s.db.QueryRow(`SELECT id,user_id,name,prefix,token_hash,scopes,created_at,last_used_at,expires_at FROM api_tokens WHERE token_hash = ?`, hash).
+		Scan(&t.ID, &t.UserID, &t.Name, &t.Prefix, &t.TokenHash, &scopes, &t.CreatedAt, &t.LastUsedAt, &t.ExpiresAt)
+	t.Scopes = decodeTokenScopes(scopes)
 	return t, err
 }
 

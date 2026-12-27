@@ -22,7 +22,7 @@ func TestMailDeployDryRunWritesStackAndSelfSignedCert(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"container_name: vpsdeck-mail", "hostname: mail.example.com", `"465:465"`, `"993:993"`, "./certs/:/etc/ssl/mail/:ro", "dms-healthcheck"} {
+	for _, want := range []string{"container_name: vpsdeck-mail", "hostname: mail.example.com", `"465:465"`, `"993:993"`, "./certs/:/etc/ssl/mail/:ro", "dms-healthcheck", "    networks:\n      default:\n        aliases:\n          - mail.example.com\n"} {
 		if !strings.Contains(string(compose), want) {
 			t.Errorf("compose file missing %q:\n%s", want, compose)
 		}

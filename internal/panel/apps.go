@@ -509,6 +509,11 @@ func (s *Server) installComposeApp(ctx context.Context, app integrations.AppDefi
 	if err != nil {
 		return rec, nil, err
 	}
+	if app.ID == "roundcube" && !s.cfg.DryRun {
+		if _, _, ierr := s.runner.Run(ctx, "", nil, s.cfg.DockerBin, "network", "inspect", "vpsdeck-mail_default"); ierr != nil {
+			return rec, nil, appError(http.StatusBadRequest, "Roundcube needs the VPSDeck mail server: deploy the mail server first (Email page) so the vpsdeck-mail network exists, then install Roundcube again.")
+		}
+	}
 	yamlText, envFile, appCreds, err := integrations.BuildAppCompose(app, slug, domain, adminEmail, secret)
 	if err != nil {
 		return rec, nil, err

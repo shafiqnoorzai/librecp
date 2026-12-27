@@ -89,10 +89,14 @@ services:
       - /etc/localtime:/etc/localtime:ro
     restart: always
     stop_grace_period: 1m
+    networks:
+      default:
+        aliases:
+          - %s
     healthcheck:
       test: dms-healthcheck
       start_period: 30s
-`, m.Container, hostname)
+`, m.Container, hostname, hostname)
 }
 
 func (m *Mail) envFile(adminEmail string) string {

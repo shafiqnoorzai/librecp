@@ -733,9 +733,18 @@ func BuildAppCompose(app AppDefinition, slug, domain, adminEmail, secret string)
 		volumeNames[i] = name
 		fmt.Fprintf(&b, "      - %s\n", yamlQuote(name+":"+p))
 	}
+	if app.ID == "roundcube" {
+		// Roundcube talks to the Docker Mailserver, which lives on its own
+		// "vpsdeck-mail" compose network. Docker isolates bridge networks, so
+		// the webmail stack joins the mail network to reach the mail container.
+		b.WriteString("    networks:\n      - default\n      - mail\n")
+	}
 	b.WriteString("volumes:\n")
 	for _, name := range volumeNames {
 		fmt.Fprintf(&b, "  %s:\n", name)
+	}
+	if app.ID == "roundcube" {
+		b.WriteString("networks:\n  mail:\n    external: true\n    name: vpsdeck-mail_default\n")
 	}
 	return b.String(), envFile, creds, nil
 }

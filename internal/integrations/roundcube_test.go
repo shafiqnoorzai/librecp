@@ -39,6 +39,8 @@ func TestRoundcubeCatalogAndCompose(t *testing.T) {
 			`"data:/var/roundcube/db"`,
 			`"data2:/var/roundcube/config"`,
 			"volumes:\n  data:\n  data2:\n",
+			"    networks:\n      - default\n      - mail\n",
+			"networks:\n  mail:\n    external: true\n    name: vpsdeck-mail_default\n",
 		} {
 			if !strings.Contains(yaml, want) {
 				t.Errorf("roundcube %s YAML missing %q:\n%s", domain, want, yaml)

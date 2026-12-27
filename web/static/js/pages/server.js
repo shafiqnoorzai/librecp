@@ -1,4 +1,4 @@
-import { api, setHostInfo } from "../runtime.js";
+import { api, state, setHostInfo } from "../runtime.js";
 import {
   icon, esc, toast, confirmDialog, setBusy, fmtBytes, fmtUptime, relTime,
 } from "../ui.js";
@@ -166,7 +166,10 @@ export async function render(view) {
   view.innerHTML = `
     <div class="page-head">
       <div><h1>Server</h1><p class="page-sub">Host facts, systemd service control, security checks and the tools VPSDeck is connected to.</p></div>
-      <div class="page-actions"><button type="button" class="btn" data-refresh-server>${icon("refresh")}Refresh</button></div>
+      <div class="page-actions">
+        ${(state.user?.role || "admin") === "admin" ? `<button type="button" class="btn" data-panel-restart>${icon("restart")}Restart panel</button><button type="button" class="btn btn-danger" data-server-reboot>${icon("power")}Reboot server</button>` : ""}
+        <button type="button" class="btn" data-refresh-server>${icon("refresh")}Refresh</button>
+      </div>
     </div>
     <div id="server-body">${bodyHTML()}</div>`;
   view.addEventListener("click", async (e) => {
@@ -179,6 +182,44 @@ export async function render(view) {
     }
     if (btn.matches("[data-service-action]")) {
       await serviceAction(btn.dataset.service, btn.dataset.serviceAction, btn.dataset.label, btn);
+      return;
+    }
+    if (btn.matches("[data-panel-restart]")) {
+      const ok = await confirmDialog({
+        title: "Restart the VPSDeck panel?",
+        message: "The panel process will re-execute in place. The web UI will be briefly unavailable for a few seconds. Websites, databases, mail and containers are not affected.",
+        confirmText: "Restart panel",
+      });
+      if (!ok) return;
+      setBusy(btn, true, "Restarting…");
+      try {
+        const res = await api("/server/restart-panel", { method: "POST", body: { confirm: true } });
+        toast(res.message || "Panel is restarting…", res.dry_run ? "warn" : "success");
+        if (res.restarting) {
+          setBusy(btn, false);
+          toast("Waiting for the panel to come back…");
+          setTimeout(() => location.reload(), 3500);
+        } else {
+          setBusy(btn, false);
+        }
+      } catch (err) { setBusy(btn, false); toast(err.message || "Could not restart the panel.", "error"); }
+      return;
+    }
+    if (btn.matches("[data-server-reboot]")) {
+      const ok = await confirmDialog({
+        title: "Reboot the whole server?",
+        message: "This reboots the entire server with <code>systemctl reboot</code>. All websites, databases, mail, cloud apps and this panel will be offline until the server finishes booting (usually 30–90 seconds). Type <strong>REBOOT</strong> to confirm.",
+        confirmText: "Reboot server",
+        danger: true,
+        typed: "REBOOT",
+      });
+      if (!ok) return;
+      setBusy(btn, true, "Rebooting…");
+      try {
+        const res = await api("/server/reboot", { method: "POST", body: { confirm: "REBOOT" } });
+        toast(res.message || "Server is rebooting…", res.dry_run ? "warn" : "success");
+        if (!res.restarting) setBusy(btn, false);
+      } catch (err) { setBusy(btn, false); toast(err.message || "Could not reboot the server.", "error"); }
     }
   });
 }

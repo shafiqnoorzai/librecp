@@ -156,6 +156,8 @@ func (s *Server) routes() {
 
 	m.Handle("GET /api/dashboard", s.auth(http.HandlerFunc(s.handleDashboard)))
 	m.Handle("GET /api/server", s.auth(http.HandlerFunc(s.handleServerPage)))
+	m.Handle("POST /api/server/restart-panel", s.auth(http.HandlerFunc(s.handleRestartPanel)))
+	m.Handle("POST /api/server/reboot", s.auth(http.HandlerFunc(s.handleServerReboot)))
 	m.Handle("POST /api/server/services/{name}/{action}", s.auth(http.HandlerFunc(s.handleServiceAction)))
 	m.Handle("GET /api/settings", s.auth(http.HandlerFunc(s.handleSettings)))
 	m.Handle("GET /api/activity", s.auth(http.HandlerFunc(s.handleActivity)))

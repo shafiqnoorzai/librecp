@@ -464,6 +464,8 @@ const ACTION_LABELS = {
   "token.delete": "Revoked API token",
   "session.revoke": "Revoked session",
   "session.revoke_others": "Signed out other sessions",
+  "server.restart_panel": "Restarted panel",
+  "server.reboot": "Rebooted server",
   "cron.create": "Created cron job",
   "cron.update": "Updated cron job",
   "cron.delete": "Deleted cron job",

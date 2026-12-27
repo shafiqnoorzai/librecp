@@ -144,6 +144,89 @@ function openEditRecord(rec) {
   setTimeout(() => q("#cfe-name").focus(), 60);
 }
 
+
+const CF_SITE_STATUS = {
+  ok: ["OK", "badge-green"],
+  wrong: ["Wrong", "badge-red"],
+  missing: ["Missing", "badge-amber"],
+  no_zone: ["No Cloudflare zone", "badge-mono"],
+  error: ["Error", "badge-red"],
+};
+const CF_RECORD_STATUS = {
+  ok: ["OK", "badge-green"],
+  wrong: ["Wrong", "badge-red"],
+  missing: ["Missing", "badge-amber"],
+};
+
+function cfCheckLineHTML(c) {
+  const [label, cls] = CF_RECORD_STATUS[c.status] || [c.status || "?", "badge-mono"];
+  let detail;
+  if (c.status === "ok") detail = `<span class="muted mono" style="font-size:11.5px">${esc(c.found || c.expected || "")}</span>`;
+  else if (c.status === "missing") detail = `<span class="muted">expected <code class="mono">${esc(c.expected || "")}</code></span>`;
+  else detail = `<span class="muted">found <code class="mono">${esc(c.found || "—")}</code> · expected <code class="mono">${esc(c.expected || "")}</code></span>`;
+  return `<div class="row wrap" style="gap:6px;align-items:center;padding:2px 0;font-size:12.5px">
+    <span class="badge ${cls}">${esc(label)}</span>
+    <span class="badge badge-teal">${esc(c.type || "")}</span>
+    <code class="mono">${esc(c.name || "")}</code>
+    ${detail}
+  </div>${c.detail ? `<div class="form-note" style="margin:0 0 4px 2px">${esc(c.detail)}</div>` : ""}`;
+}
+
+function cfCheckTableHTML(res, onlyProblems) {
+  const sites = res.sites || [];
+  const rows = [];
+  for (const s of sites) {
+    if (onlyProblems && (s.status === "ok" || s.status === "no_zone")) continue;
+    const [label, cls] = CF_SITE_STATUS[s.status] || [s.status, "badge-mono"];
+    let checksHTML;
+    if (s.status === "no_zone") checksHTML = `<span class="form-note">Domain is not inside any Cloudflare zone visible to this token.</span>`;
+    else if (s.status === "error") checksHTML = `<span class="form-note">${esc(s.error || "Could not list records.")}</span>`;
+    else checksHTML = (s.checks || []).map(cfCheckLineHTML).join("");
+    rows.push(`<tr>
+      <td><span class="cell-title">${esc(s.domain || "")}</span><div class="cell-sub mono">${esc(s.zone || "—")}</div></td>
+      <td><span class="badge ${cls}">${esc(label)}</span></td>
+      <td>${checksHTML}</td>
+    </tr>`);
+  }
+  if (!rows.length) return `<div class="empty" style="padding:28px 16px"><div class="empty-icon">${icon("check")}</div><h3>No problems found</h3><p>Every website matches its Cloudflare DNS records.</p></div>`;
+  return `<div class="table-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="data">
+    <thead><tr><th>Website</th><th>Status</th><th>Cloudflare records vs expected</th></tr></thead>
+    <tbody>${rows.join("")}</tbody></table></div>`;
+}
+
+function openSiteCheckModal(res) {
+  const sum = res.summary || {};
+  const rsum = res.record_summary || {};
+  const problems = (sum.missing || 0) + (sum.wrong || 0) + (sum.error || 0);
+  const body = `<div class="form-error" id="cf-check-error" role="alert"></div>
+    <div class="row wrap" style="gap:8px;align-items:center;margin-bottom:12px">
+      <span class="badge badge-green">OK ${esc(String(sum.ok || 0))}</span>
+      <span class="badge badge-amber">Missing ${esc(String(sum.missing || 0))}</span>
+      <span class="badge badge-red">Wrong ${esc(String(sum.wrong || 0))}</span>
+      ${sum.error ? `<span class="badge badge-red">Error ${esc(String(sum.error))}</span>` : ""}
+      ${sum.no_zone ? `<span class="badge badge-mono">Not in Cloudflare ${esc(String(sum.no_zone))}</span>` : ""}
+      <span class="form-note">Checked ${esc(String(res.checked || 0))} website(s) · ${esc(String(rsum.ok || 0))} records OK, ${esc(String(rsum.missing || 0))} missing, ${esc(String(rsum.wrong || 0))} wrong.</span>
+    </div>
+    <div class="toolbar" style="margin-bottom:10px">
+      <label class="check"><input type="checkbox" id="cf-check-only-problems"><span>Only show problems</span></label>
+      <div class="spacer"></div>
+      <span class="form-note">Expected: A → ${esc(res.ipv4 || "—")} · AAAA → ${esc(res.ipv6 || "—")} · www CNAME → website domain · ${res.proxied ? "proxied" : "DNS only"}.</span>
+    </div>
+    <div id="cf-check-table">${cfCheckTableHTML(res, false)}</div>`;
+  const m = openModal({
+    title: "Cloudflare DNS check — websites",
+    sub: "Compare each website's expected records with what is in Cloudflare right now",
+    size: "wide",
+    body,
+    footer: `<button type="button" class="btn" data-cancel>Close</button>${problems ? `<button type="button" class="btn btn-primary" id="cf-check-sync">${icon("refresh")}Sync existing sites…</button>` : ""}`,
+  });
+  const box = m.bodyEl.querySelector("#cf-check-only-problems");
+  box.addEventListener("change", () => { m.bodyEl.querySelector("#cf-check-table").innerHTML = cfCheckTableHTML(res, box.checked); });
+  m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
+  const syncBtn = m.footerEl.querySelector("#cf-check-sync");
+  if (syncBtn) syncBtn.addEventListener("click", () => { m.close(); const b = viewEl && viewEl.querySelector("[data-cf-sync-sites]"); if (b) b.click(); });
+}
+
 async function loadZone() {
   if (!zoneID) return;
   try {
@@ -159,13 +242,23 @@ async function loadZone() {
 export async function render(view) {
   viewEl = view;
   data = await api("/cloudflare");
-  view.innerHTML = `<div class="page-head"><div><h1>Cloudflare</h1><p class="page-sub">Manage Cloudflare DNS records and edge TLS/HTTPS settings without leaving the panel.</p></div><div class="page-actions"><button type="button" class="btn btn-primary" data-cf-sync-sites ${data.configured ? "" : "disabled"}>${icon("refresh")}Sync existing sites</button><button type="button" class="btn" data-cf-refresh>${icon("refresh")}Refresh</button></div></div><div id="cf-root"></div>`;
+  view.innerHTML = `<div class="page-head"><div><h1>Cloudflare</h1><p class="page-sub">Manage Cloudflare DNS records and edge TLS/HTTPS settings without leaving the panel.</p></div><div class="page-actions"><button type="button" class="btn" data-cf-check-sites ${data.configured ? "" : "disabled"}>${icon("search")}Check websites</button><button type="button" class="btn btn-primary" data-cf-sync-sites ${data.configured ? "" : "disabled"}>${icon("refresh")}Sync existing sites</button><button type="button" class="btn" data-cf-refresh>${icon("refresh")}Refresh</button></div></div><div id="cf-root"></div>`;
   paint();
   if (data.configured && !data.error && data.zones?.length) await loadZone();
 
   view.addEventListener("click", async (e) => {
     const btn = e.target.closest("button");
     if (!btn) return;
+    if (btn.matches("[data-cf-check-sites]")) {
+      if (!data.configured) { toast("Connect Cloudflare first.", "warn"); return; }
+      setBusy(btn, true, "Checking…");
+      try {
+        const res = await api("/cloudflare/site-check");
+        setBusy(btn, false);
+        openSiteCheckModal(res);
+      } catch (ex) { setBusy(btn, false); toast(ex.message || "Could not check Cloudflare DNS.", "error"); }
+      return;
+    }
     if (btn.matches("[data-cf-sync-sites]")) {
       if (!data.configured) { toast("Connect Cloudflare first.", "warn"); return; }
       setBusy(btn, true, "Building diff…");

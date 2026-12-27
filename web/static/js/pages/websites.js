@@ -279,7 +279,7 @@ async function toggleSite(site) {
 export async function render(view, query) {
   viewEl = view;
   filter = "all";
-  search = "";
+  search = typeof query.q === "string" ? query.q : "";
   openedNew = false;
   pageData = await api("/sites");
   view.innerHTML = `
@@ -296,7 +296,7 @@ export async function render(view, query) {
       <div class="toolbar">
         <div class="chip-tabs" id="site-tabs"></div>
         <div class="spacer"></div>
-        <div class="search-box">${icon("search")}<input class="input" id="site-search" placeholder="Search websites, domains or paths…" aria-label="Search websites" autocomplete="off"></div>
+        <div class="search-box">${icon("search")}<input class="input" id="site-search" value="${esc(search)}" placeholder="Search websites, domains or paths…" aria-label="Search websites" autocomplete="off"></div>
       </div>
       <div id="sites-area"></div>
     </div>`;

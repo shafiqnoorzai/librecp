@@ -28,6 +28,7 @@ import * as servers from "./js/pages/servers.js";
 import * as providers from "./js/pages/providers.js";
 import * as activity from "./js/pages/activity.js";
 import * as settings from "./js/pages/settings.js";
+import { initCommandPalette } from "./js/command-palette.js";
 
 const routes = {
   dashboard: { title: "Overview", renderer: dashboard.render },
@@ -359,6 +360,7 @@ function renderShell() {
           <div class="server-crumb"><span class="status-dot ok"></span><b id="topbar-host">Server</b><span class="crumb-ip" id="topbar-ip"></span></div>
         </div>
         <div class="topbar-right">
+          <button type="button" class="topbar-search" data-cmdk-open aria-label="Search (Ctrl+K)" title="Search — Ctrl+K">${icon("search")}<span>Search</span><kbd>Ctrl K</kbd></button>
           <span class="live-pill" title="Connected to VPSDeck"><span class="status-dot ok"></span><span>Live</span></span>
           <button type="button" class="theme-btn" data-theme-toggle aria-label="Toggle colour theme" title="Toggle light or dark theme">${icon(currentTheme() === "dark" ? "sun" : "moon")}</button>
         </div>
@@ -553,4 +555,5 @@ async function boot() {
   renderAuth("login");
 }
 
+initCommandPalette(navGroups.flatMap((g) => g.items.map(([id, label, ic]) => ({ id, label, icon: ic, sub: g.label }))));
 boot();

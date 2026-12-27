@@ -47,7 +47,7 @@ function databasesTableHTML(e) {
   }
   return `<div class="table-wrap"><table class="data">
     <thead><tr><th>Database</th><th>Size</th>${e.engine === "postgres" ? "<th>Owner</th>" : ""}<th class="right">Actions</th></tr></thead>
-    <tbody>${list.map((d) => `<tr>
+    <tbody>${list.map((d) => `<tr data-db-row="${esc(d.name)}">
       <td><div class="cell-main"><span class="tile tile-db">${icon("database")}</span><div class="cell-text"><span class="cell-title mono">${esc(d.name)}</span><span class="cell-sub">${esc(e.label)}</span></div></div></td>
       <td><span class="mono">${esc(fmtBytes(d.size_bytes || 0))}</span></td>
       ${e.engine === "postgres" ? `<td><span class="mono muted">${esc(d.owner || "—")}</span></td>` : ""}
@@ -352,6 +352,7 @@ export async function render(view, query) {
   const stored = state.dbEngine;
   const pick = engines.find((e) => e.engine === stored && e.available) || engines.find((e) => e.available) || engines.find((e) => e.engine === stored) || engines[0];
   active = pick?.engine || "mysql";
+  if (query.engine && engines.some((e) => e.engine === query.engine)) active = query.engine;
   state.dbEngine = active;
 
   view.innerHTML = `
@@ -386,6 +387,16 @@ export async function render(view, query) {
     if (btn.matches("[data-reset-user]")) { openResetPasswordModal(btn.dataset.resetUser, btn.dataset.host); return; }
     if (btn.matches("[data-drop-user]")) { dropUser(btn.dataset.dropUser, btn.dataset.host); return; }
   });
+
+  if (query.db) {
+    const target = String(query.db);
+    const row = [...view.querySelectorAll("tr[data-db-row]")].find((r) => r.dataset.dbRow === target);
+    if (row) {
+      row.scrollIntoView({ block: "center" });
+      row.classList.add("row-highlight");
+      setTimeout(() => row.classList.remove("row-highlight"), 2800);
+    }
+  }
 
   if (query.new && !openedNew) {
     openedNew = true;

@@ -654,6 +654,12 @@ export async function render(view, query) {
     if (id === "new-network-input") { e.preventDefault(); const b = view.querySelector("[data-create-network]"); if (b) createNetwork(b); }
   });
 
+  if (query.inspect) {
+    const ref = String(query.inspect);
+    replacePath("docker");
+    if (data.available) openInspect(ref);
+  }
+
   if (query.new && !openedNew) {
     openedNew = true;
     replacePath("docker");

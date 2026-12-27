@@ -210,6 +210,7 @@ func (s *Server) routes() {
 	m.Handle("GET /api/php", s.auth(http.HandlerFunc(s.handlePHPInfo)))
 	m.Handle("GET /api/certificates", s.auth(http.HandlerFunc(s.handleListCertificates)))
 	m.Handle("POST /api/certificates/renew", s.auth(http.HandlerFunc(s.handleRenewCertificate)))
+	m.Handle("POST /api/certificates/cleanup", s.auth(http.HandlerFunc(s.handleCleanupCertificates)))
 
 	m.Handle("GET /api/apps", s.auth(http.HandlerFunc(s.handleApps)))
 	m.Handle("POST /api/apps/install", s.auth(http.HandlerFunc(s.handleInstallApp)))

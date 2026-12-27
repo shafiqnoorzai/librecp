@@ -21,16 +21,16 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 
 ## Feature matrix
 
-| Capability | Common in panels | VPSDeck 0.33.0 |
+| Capability | Common in panels | VPSDeck 0.34.0 |
 | --- | --- | --- |
 | Static, PHP and reverse-proxy websites | Yes | Yes — Caddy blocks with validation and rollback |
 | Automatic HTTPS / custom certificates | Yes | Yes — Let's Encrypt via Caddy, internal, custom files, or HTTP only |
-| Certificate expiry dashboard & renewal | Sometimes | Yes — Certificates page lists Caddy, Certbot and custom certificates with expiry, days left, status, issuer and matched website; one-click Renew (Caddy: move cert aside + reload; Certbot: `certbot renew --force-renewal`) and Renew all |
+| Certificate expiry dashboard & renewal | Sometimes | Yes — Certificates page lists Caddy, Certbot and custom certificates with expiry, days left, status, issuer and matched website; one-click Renew (Caddy: move cert aside + reload; Certbot: `certbot renew --force-renewal`), Renew all, a “Hide unused” filter for certificates not matched to any website, and cleanup of unused Caddy-managed leftovers (Caddy-config-referenced, Certbot and custom certificates are protected) |
 | Domain aliases | Yes | Yes — CNAME/A serve the same site and get their own certificate |
 | DNS records and zone export | Yes | Yes — A, AAAA, CNAME, MX, TXT, NS, SRV, CAA; BIND zone render, check, reload, export |
 | Domain renewal tracking | Sometimes | Yes — registrar, expiry, nameservers, notes; expiring-soon indicators |
 | Local DNS publishing | Yes (Hestia/Virtualmin) | Yes — BIND 9 with `named-checkzone` validation and atomically restored failures |
-| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.33.0 — zone export and copy-ready records provided instead |
+| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.34.0 — zone export and copy-ready records provided instead |
 | Docker containers (run, start/stop, logs, inspect) | Yes | Yes — with CPU/memory stats and masked secret env vars |
 | Docker Compose stacks | Yes (Coolify/1Panel) | Yes — managed stacks with validated deploy, edit/redeploy, restart, down and remove |
 | Images, volumes, networks | Yes | Yes — list, pull/create, remove |

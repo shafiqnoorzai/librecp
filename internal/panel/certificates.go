@@ -39,6 +39,14 @@ type certificateEntry struct {
 	Path       string   `json:"path"`
 	SiteIDs    []int64  `json:"site_ids"`
 	Sites      []string `json:"sites"`
+	Unused     bool     `json:"unused"`
+	// InCaddyConfig is true when the certificate's domains still appear in a
+	// Caddy config file (panel.caddy, mail-hostnames.caddy, …) even though no
+	// website uses them — such certificates are never cleaned up.
+	InCaddyConfig bool `json:"in_caddy_config"`
+	// Removable is true for Caddy-managed certificates that no website uses
+	// and that are not referenced in Caddy's configuration.
+	Removable bool `json:"removable"`
 }
 
 func readCertificate(path string) (*x509.Certificate, error) {
@@ -224,6 +232,19 @@ func (s *Server) collectCertificates(now time.Time) []certificateEntry {
 		out = append(out, buildCertificateEntry(cert, "custom", path, "", false, sites, now))
 	}
 
+	// Mark certificates that no website uses. Any domain that still appears in
+	// a Caddy config file (panel.caddy, mail-hostnames.caddy, …) is protected
+	// from cleanup even when no website matches it.
+	cfgText := strings.ToLower(s.caddyConfigText())
+	for i := range out {
+		if len(out[i].SiteIDs) != 0 {
+			continue
+		}
+		out[i].Unused = true
+		out[i].InCaddyConfig = certDomainsInConfig(out[i].Domains, cfgText)
+		out[i].Removable = out[i].Source == "caddy" && !out[i].InCaddyConfig
+	}
+
 	statusOrder := map[string]int{"expired": 0, "expiring": 1, "valid": 2}
 	sort.SliceStable(out, func(i, j int) bool {
 		if statusOrder[out[i].Status] != statusOrder[out[j].Status] {
@@ -237,16 +258,125 @@ func (s *Server) collectCertificates(now time.Time) []certificateEntry {
 	return out
 }
 
+// caddyConfigText concatenates the main Caddyfile and every file in the Caddy
+// sites directory so cleanup can avoid removing certificates whose domains are
+// still referenced by manually managed Caddy blocks.
+func (s *Server) caddyConfigText() string {
+	var b strings.Builder
+	if data, err := os.ReadFile(s.cfg.Caddyfile); err == nil {
+		b.Write(data)
+		b.WriteByte('\n')
+	}
+	if entries, err := os.ReadDir(s.cfg.CaddySitesDir); err == nil {
+		for _, e := range entries {
+			if e.IsDir() {
+				continue
+			}
+			if data, err := os.ReadFile(filepath.Join(s.cfg.CaddySitesDir, e.Name())); err == nil {
+				b.Write(data)
+				b.WriteByte('\n')
+			}
+		}
+	}
+	return b.String()
+}
+
+// certDomainsInConfig reports whether any of the certificate's domains appears
+// in the (lower-cased) Caddy config text.
+func certDomainsInConfig(domains []string, lowerConfig string) bool {
+	if lowerConfig == "" {
+		return false
+	}
+	for _, d := range domains {
+		d = strings.ToLower(strings.TrimSpace(d))
+		if d == "" {
+			continue
+		}
+		if strings.Contains(lowerConfig, d) {
+			return true
+		}
+		if strings.HasPrefix(d, "*.") && strings.Contains(lowerConfig, d[2:]) {
+			return true
+		}
+	}
+	return false
+}
+
 func (s *Server) handleListCertificates(w http.ResponseWriter, r *http.Request) {
 	now := s.nowTime()
 	items := s.collectCertificates(now)
-	summary := map[string]int{"total": len(items), "valid": 0, "expiring": 0, "expired": 0}
+	summary := map[string]int{"total": len(items), "valid": 0, "expiring": 0, "expired": 0, "unused": 0, "removable": 0}
 	for _, it := range items {
 		summary[it.Status]++
+		if it.Unused {
+			summary["unused"]++
+		}
+		if it.Removable {
+			summary["removable"]++
+		}
 	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"items": items, "summary": summary, "now": now.Unix(),
 		"caddy_data_dir": s.cfg.CaddyDataDir, "letsencrypt_dir": s.cfg.LetsEncryptDir,
+	})
+}
+
+type certCleanupRequest struct {
+	Confirm bool `json:"confirm"`
+}
+
+// handleCleanupCertificates removes Caddy-managed certificates that no website
+// matches and that no Caddy config file references. Certbot and custom
+// certificates are never touched.
+func (s *Server) handleCleanupCertificates(w http.ResponseWriter, r *http.Request) {
+	var req certCleanupRequest
+	if err := decodeJSON(r, &req); err != nil {
+		s.fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if !req.Confirm {
+		s.fail(w, http.StatusBadRequest, "Set confirm to true to remove unused certificates.")
+		return
+	}
+	items := s.collectCertificates(s.nowTime())
+	removed := []certificateEntry{}
+	failures := []string{}
+	root := filepath.Join(s.cfg.CaddyDataDir, "certificates")
+	for _, it := range items {
+		if !it.Removable {
+			continue
+		}
+		if !certNameRe.MatchString(it.RenewName) || strings.Contains(it.RenewName, "..") {
+			failures = append(failures, it.RenewName+": invalid certificate name")
+			continue
+		}
+		dir, err := s.findCaddyCertDir(it.RenewName)
+		if err != nil {
+			failures = append(failures, it.RenewName+": "+err.Error())
+			continue
+		}
+		if rel, err := filepath.Rel(root, dir); err != nil || strings.HasPrefix(rel, "..") {
+			failures = append(failures, it.RenewName+": certificate folder is outside Caddy storage")
+			continue
+		}
+		if err := os.RemoveAll(dir); err != nil {
+			failures = append(failures, it.RenewName+": "+err.Error())
+			s.audit(r, "certificates.cleanup", it.RenewName, "failed", err.Error())
+			continue
+		}
+		removed = append(removed, it)
+		s.audit(r, "certificates.cleanup", it.RenewName, "success", "Removed unused Caddy certificate ("+strings.Join(it.Domains, ", ")+")")
+	}
+	msg := fmt.Sprintf("Removed %d unused certificate(s).", len(removed))
+	if len(removed) == 0 {
+		msg = "No unused certificates to remove."
+	}
+	if len(failures) > 0 {
+		msg += fmt.Sprintf(" %d failed.", len(failures))
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok": len(failures) == 0, "removed": len(removed), "removed_items": removed,
+		"failures": failures, "message": msg,
 	})
 }
 

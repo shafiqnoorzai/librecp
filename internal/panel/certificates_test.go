@@ -309,3 +309,83 @@ func TestRenewAllCertificates(t *testing.T) {
 		t.Fatalf("expected 2 renew results, got %v", results)
 	}
 }
+
+func TestCertificatesUnusedAndCleanup(t *testing.T) {
+	srv, c, cfg := newFileTestServer(t)
+	now := time.Now()
+	caddyDir := filepath.Join(cfg.CaddyDataDir, "certificates", "issuer-x")
+	writeSelfSignedCert(t, filepath.Join(caddyDir, "example.com", "example.com.crt"), []string{"example.com"}, now.AddDate(0, 0, 60), 601)
+	leftoverCrt := filepath.Join(caddyDir, "leftover.example.com", "leftover.example.com.crt")
+	writeSelfSignedCert(t, leftoverCrt, []string{"leftover.example.com"}, now.AddDate(0, 0, 30), 602)
+	if err := os.WriteFile(filepath.Join(caddyDir, "leftover.example.com", "leftover.example.com.key"), []byte("k"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	panelCrt := filepath.Join(caddyDir, "panel.example.com", "panel.example.com.crt")
+	writeSelfSignedCert(t, panelCrt, []string{"panel.example.com"}, now.AddDate(0, 0, 200), 603)
+	writeSelfSignedCert(t, filepath.Join(cfg.LetsEncryptDir, "live", "mail.example.com", "cert.pem"), []string{"mail.example.com"}, now.AddDate(0, 0, 60), 604)
+
+	// panel.example.com is referenced by a hand-managed Caddy snippet.
+	if err := os.MkdirAll(cfg.CaddySitesDir, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(cfg.CaddySitesDir, "panel.caddy"), []byte("panel.example.com {\n\treverse_proxy 127.0.0.1:8080\n}\n"), 0o644); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := srv.store.CreateSite(store.Site{Name: "Example", Domain: "example.com", Type: "static", RootPath: filepath.Join(cfg.WebRoot, "example.com"), TLSMode: "auto", Status: "active"}); err != nil {
+		t.Fatal(err)
+	}
+
+	res := c.expect("GET", "/api/certificates", nil, 200)
+	sum := m(res["summary"])
+	if sum["total"].(float64) != 4 || sum["unused"].(float64) != 3 || sum["removable"].(float64) != 1 {
+		t.Fatalf("summary wrong: %v", sum)
+	}
+	byName := map[string]map[string]any{}
+	for _, it := range arr(res["items"]) {
+		r := m(it)
+		byName[r["renew_name"].(string)] = r
+	}
+	if byName["example.com"]["unused"] != false || byName["example.com"]["removable"] != false {
+		t.Errorf("matched certificate flagged unused: %v", byName["example.com"])
+	}
+	if byName["leftover.example.com"]["unused"] != true || byName["leftover.example.com"]["in_caddy_config"] != false || byName["leftover.example.com"]["removable"] != true {
+		t.Errorf("leftover certificate flags wrong: %v", byName["leftover.example.com"])
+	}
+	if byName["panel.example.com"]["unused"] != true || byName["panel.example.com"]["in_caddy_config"] != true || byName["panel.example.com"]["removable"] != false {
+		t.Errorf("panel certificate should be protected by Caddy config: %v", byName["panel.example.com"])
+	}
+	if byName["mail.example.com"]["unused"] != true || byName["mail.example.com"]["removable"] != false {
+		t.Errorf("certbot certificate must never be removable: %v", byName["mail.example.com"])
+	}
+
+	c.expect("POST", "/api/certificates/cleanup", map[string]any{}, 400)
+	clean := c.expect("POST", "/api/certificates/cleanup", map[string]any{"confirm": true}, 200)
+	if clean["removed"].(float64) != 1 || clean["ok"] != true {
+		t.Fatalf("cleanup response wrong: %v", clean)
+	}
+	if len(arr(clean["removed_items"])) != 1 || m(arr(clean["removed_items"])[0])["renew_name"] != "leftover.example.com" {
+		t.Errorf("cleanup removed wrong certificate: %v", clean["removed_items"])
+	}
+	if _, err := os.Stat(filepath.Join(caddyDir, "leftover.example.com")); !os.IsNotExist(err) {
+		t.Errorf("leftover certificate folder still on disk (err=%v)", err)
+	}
+	if _, err := os.Stat(panelCrt); err != nil {
+		t.Errorf("protected Caddy-config certificate was removed: %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(cfg.LetsEncryptDir, "live", "mail.example.com", "cert.pem")); err != nil {
+		t.Errorf("certbot certificate was removed: %v", err)
+	}
+	after := c.expect("GET", "/api/certificates", nil, 200)
+	if m(after["summary"])["removable"].(float64) != 0 || m(after["summary"])["unused"].(float64) != 2 {
+		t.Errorf("summary after cleanup wrong: %v", after["summary"])
+	}
+	// A second cleanup is a no-op.
+	again := c.expect("POST", "/api/certificates/cleanup", map[string]any{"confirm": true}, 200)
+	if again["removed"].(float64) != 0 {
+		t.Errorf("second cleanup should remove nothing: %v", again)
+	}
+	act := c.expect("GET", "/api/activity?q=certificates.cleanup", nil, 200)
+	if len(arr(act["items"])) < 1 {
+		t.Errorf("cleanup audit entry missing")
+	}
+}

@@ -153,7 +153,7 @@ Then open the panel URL and create the administrator account. Setup only works o
 | --- | --- |
 | `VPSDECK_DOMAIN` | Panel FQDN for Caddy HTTPS reverse proxy |
 | `VPSDECK_ACME_EMAIL` | ACME account email for that site |
-| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.33.0`); `latest` follows GitHub's newest release |
+| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.34.0`); `latest` follows GitHub's newest release |
 | `VPSDECK_BIN` | Install this local binary instead of downloading |
 | `VPSDECK_SKIP_DOCKER=1` | Skip Docker / Compose packages |
 | `VPSDECK_SKIP_PHP=1` | Skip PHP-FPM and common PHP extensions |
@@ -300,7 +300,7 @@ All `/api/*` endpoints except auth bootstrap require a session cookie; state-cha
 | Auth | `GET /api/auth/status`, `POST /api/auth/setup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/password`, `PUT /api/auth/profile` |
 | System | `GET /api/health`, `GET /api/dashboard`, `GET /api/server`, `POST /api/server/services/{name}/{action}`, `GET /api/settings`, `GET /api/activity` |
 | Websites | `GET|POST /api/sites`, `PUT|DELETE /api/sites/{id}`, `GET /api/sites/{id}/config`, `POST /api/sites/apply`, `GET /api/php`, `GET|PUT /api/sites/{id}/git`, `POST /api/sites/{id}/git/deploy`, `GET /api/sites/{id}/git/releases`, `POST /api/sites/{id}/git/rollback` |
-| Certificates | `GET /api/certificates`, `POST /api/certificates/renew` |
+| Certificates | `GET /api/certificates`, `POST /api/certificates/renew`, `POST /api/certificates/cleanup` |
 | Files | `GET /api/files/roots`, `GET /api/files`, `GET /api/files/read`, `GET /api/files/download`, `PUT /api/files/write`, `POST /api/files/mkdir`, `POST /api/files/rename`, `POST /api/files/upload`, `POST /api/files/upload/init`, `PUT /api/files/upload/chunk`, `POST /api/files/upload/complete`, `DELETE /api/files/upload`, `POST /api/files/upload-url`, `POST /api/files/extract`, `DELETE /api/files` |
 | App store | `GET /api/apps`, `POST /api/apps/install` |
 | Panel updates | `GET /api/update/check`, `POST /api/update/apply` |
@@ -330,7 +330,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for request flow, schema and sy
 
 ## Limitations & roadmap
 
-VPSDeck 0.33.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
+VPSDeck 0.34.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
 
 - No 2FA, API tokens, multi-user roles/resellers, web terminal, cron editor or firewall/fail2ban rule editor.
 - The file manager is intentionally limited to `VPSDECK_WEB_ROOT` and static/PHP site roots; it does not browse the whole server filesystem, and there is no archive/zip extraction or folder download yet.
@@ -348,7 +348,7 @@ The feature set was cross-checked against [CloudPanel](https://www.cloudpanel.io
 
 ## Project status
 
-VPSDeck 0.33.0 was built and verified on Debian 13:
+VPSDeck 0.34.0 was built and verified on Debian 13:
 
 - `go test ./...` passes across `integrations`, `panel`, `store` and `system`; `go vet` and `gofmt` are clean.
 - The embedded UI was driven in headless Chromium across every page and flow with zero console or network errors, including file-manager create/edit/upload/conflict/rename/delete flows, light/dark themes and a 390×844 mobile viewport.
@@ -356,6 +356,11 @@ VPSDeck 0.33.0 was built and verified on Debian 13:
 - `scripts/install.sh` passed `bash -n` and its download/checksum URLs match the published release assets; it has not been executed end-to-end on a clean VPS from this environment. Run it on a fresh Debian/Ubuntu VPS (or a snapshot) first and report anything it misses.
 
 ## Changelog
+
+### 0.34.0
+
+- **Certificates page — hide unused filter:** new toolbar checkbox **Hide unused (not matched to any website)** filters the table to website-matched certificates and shows “Showing X of Y · N unused”. Certificate entries now carry `unused`, `in_caddy_config` and `removable` flags (from `GET /api/certificates`, whose summary adds `unused` and `removable` counts); unmatched rows show an **Unused** badge, plus **Caddy config** when the domain is still referenced by a hand-managed Caddy file (panel proxy, mail hostnames, …).
+- **Unused certificate cleanup:** new **Clean up unused (N)** button (confirmation dialog lists the affected certificates) calls `POST /api/certificates/cleanup` with `{confirm:true}`. It removes only Caddy-managed certificates that match no website and whose domains do not appear in the main Caddyfile or any file in the Caddy sites directory — Certbot certificates, custom certificates and certificates referenced by Caddy config are never touched. Caddy re-requests a certificate if such a domain is configured again later. Cleanup is audited as `certificates.cleanup`; tests: `TestCertificatesUnusedAndCleanup`; the Chromium flow covers the filter, toolbar counts, confirmation dialog and post-cleanup table.
 
 ### 0.33.0
 

@@ -194,11 +194,10 @@ function cfCheckTableHTML(res, onlyProblems) {
     <tbody>${rows.join("")}</tbody></table></div>`;
 }
 
-function openSiteCheckModal(res) {
+function cfCheckBodyHTML(res) {
   const sum = res.summary || {};
   const rsum = res.record_summary || {};
-  const problems = (sum.missing || 0) + (sum.wrong || 0) + (sum.error || 0);
-  const body = `<div class="form-error" id="cf-check-error" role="alert"></div>
+  return `<div class="form-error" id="cf-check-error" role="alert"></div>
     <div class="row wrap" style="gap:8px;align-items:center;margin-bottom:12px">
       <span class="badge badge-green">OK ${esc(String(sum.ok || 0))}</span>
       <span class="badge badge-amber">Missing ${esc(String(sum.missing || 0))}</span>
@@ -213,18 +212,56 @@ function openSiteCheckModal(res) {
       <span class="form-note">Expected: A → ${esc(res.ipv4 || "—")} · AAAA → ${esc(res.ipv6 || "—")} · www CNAME → website domain · ${res.proxied ? "proxied" : "DNS only"}.</span>
     </div>
     <div id="cf-check-table">${cfCheckTableHTML(res, false)}</div>`;
+}
+
+function cfCheckProblems(res) {
+  const sum = res.summary || {};
+  return (sum.missing || 0) + (sum.wrong || 0) + (sum.error || 0);
+}
+
+function paintCheckModal(m, res) {
+  m.bodyEl.innerHTML = cfCheckBodyHTML(res);
+  const box = m.bodyEl.querySelector("#cf-check-only-problems");
+  box.addEventListener("change", () => { m.bodyEl.querySelector("#cf-check-table").innerHTML = cfCheckTableHTML(res, box.checked); });
+  const fixBtn = m.footerEl.querySelector("#cf-check-fix");
+  if (fixBtn) fixBtn.classList.toggle("hidden", cfCheckProblems(res) === 0);
+}
+
+function openSiteCheckModal(res) {
   const m = openModal({
     title: "Cloudflare DNS check — websites",
     sub: "Compare each website's expected records with what is in Cloudflare right now",
     size: "wide",
-    body,
-    footer: `<button type="button" class="btn" data-cancel>Close</button>${problems ? `<button type="button" class="btn btn-primary" id="cf-check-sync">${icon("refresh")}Sync existing sites…</button>` : ""}`,
+    body: cfCheckBodyHTML(res),
+    footer: `<button type="button" class="btn" data-cancel>Close</button><button type="button" class="btn btn-primary" id="cf-check-fix">${icon("refresh")}Fix with sync</button>`,
   });
-  const box = m.bodyEl.querySelector("#cf-check-only-problems");
-  box.addEventListener("change", () => { m.bodyEl.querySelector("#cf-check-table").innerHTML = cfCheckTableHTML(res, box.checked); });
+  paintCheckModal(m, res);
   m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
-  const syncBtn = m.footerEl.querySelector("#cf-check-sync");
-  if (syncBtn) syncBtn.addEventListener("click", () => { m.close(); const b = viewEl && viewEl.querySelector("[data-cf-sync-sites]"); if (b) b.click(); });
+  const fixBtn = m.footerEl.querySelector("#cf-check-fix");
+  fixBtn.addEventListener("click", async () => {
+    const ok = await confirmDialog({
+      title: "Fix with sync?",
+      message: `VPSDeck will run the Cloudflare DNS sync now: create or update the missing/wrong records shown here and remove stale records it created.<br><span class="muted">Pre-existing records not created by VPSDeck are never deleted.</span>`,
+      confirmText: "Run sync now",
+    });
+    if (!ok) return;
+    setBusy(fixBtn, true, "Applying sync…");
+    try {
+      const out = await api("/cloudflare/sync-sites", { method: "POST", body: { confirm: true } });
+      toast(out.message || "Cloudflare DNS sync applied.", out.failed ? "warn" : "success");
+      if (out.errors && out.errors.length) toast("DNS sync errors: " + out.errors.slice(0, 3).join("; "), "error", 9000);
+      const next = await api("/cloudflare/site-check");
+      setBusy(fixBtn, false);
+      paintCheckModal(m, next);
+      data = await api("/cloudflare");
+      if (data.configured && !data.error && data.zones?.length) await loadZone(); else paint();
+    } catch (ex) {
+      setBusy(fixBtn, false);
+      const err = m.bodyEl.querySelector("#cf-check-error");
+      if (err) showFormError(err, ex.message || "Could not apply Cloudflare DNS sync.");
+      else toast(ex.message || "Could not apply Cloudflare DNS sync.", "error");
+    }
+  });
 }
 
 async function loadZone() {

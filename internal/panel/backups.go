@@ -177,82 +177,9 @@ func (s *Server) createSiteBackup(site store.Site, auto bool) (store.Backup, err
 		return store.Backup{}, err
 	}
 	filename := uniqueBackupName(dir, "site-"+site.Domain+"-"+time.Now().UTC().Format("20060102-150405"), ".tar.gz")
-	finalPath := filepath.Join(dir, filename)
-	tmpPath := finalPath + ".tmp"
-	f, err := os.OpenFile(tmpPath, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	size, err := archiveSiteRoot(site.RootPath, filepath.Join(dir, filename))
 	if err != nil {
 		return store.Backup{}, err
-	}
-	gz := gzip.NewWriter(f)
-	tw := tar.NewWriter(gz)
-	walkErr := filepath.WalkDir(site.RootPath, func(path string, d os.DirEntry, err error) error {
-		if err != nil {
-			return err
-		}
-		rel, err := filepath.Rel(site.RootPath, path)
-		if err != nil {
-			return err
-		}
-		if rel == "." {
-			return nil
-		}
-		info, err := d.Info()
-		if err != nil {
-			return err
-		}
-		// Skip sockets, devices, named pipes and symlinks; only archive regular files and folders.
-		if info.Mode()&os.ModeSymlink != 0 || (!info.Mode().IsRegular() && !info.IsDir()) {
-			return nil
-		}
-		hdr, err := tar.FileInfoHeader(info, "")
-		if err != nil {
-			return err
-		}
-		hdr.Name = filepath.ToSlash(rel)
-		if info.IsDir() {
-			hdr.Name += "/"
-		}
-		if err := tw.WriteHeader(hdr); err != nil {
-			return err
-		}
-		if info.IsDir() {
-			return nil
-		}
-		in, err := os.Open(path)
-		if err != nil {
-			return err
-		}
-		defer in.Close()
-		_, err = io.Copy(tw, in)
-		return err
-	})
-	if walkErr != nil {
-		f.Close()
-		_ = os.Remove(tmpPath)
-		return store.Backup{}, fmt.Errorf("archive website files: %w", walkErr)
-	}
-	if err := tw.Close(); err != nil {
-		f.Close()
-		_ = os.Remove(tmpPath)
-		return store.Backup{}, err
-	}
-	if err := gz.Close(); err != nil {
-		f.Close()
-		_ = os.Remove(tmpPath)
-		return store.Backup{}, err
-	}
-	if err := f.Close(); err != nil {
-		_ = os.Remove(tmpPath)
-		return store.Backup{}, err
-	}
-	if err := os.Rename(tmpPath, finalPath); err != nil {
-		_ = os.Remove(tmpPath)
-		return store.Backup{}, err
-	}
-	info, _ := os.Stat(finalPath)
-	size := int64(0)
-	if info != nil {
-		size = info.Size()
 	}
 	b, err := s.store.CreateBackup(store.Backup{Kind: "site", Target: site.Domain, Filename: filename, Size: size, Status: "ready", Auto: auto})
 	if err != nil {

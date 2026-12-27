@@ -153,7 +153,7 @@ Then open the panel URL and create the administrator account. Setup only works o
 | --- | --- |
 | `VPSDECK_DOMAIN` | Panel FQDN for Caddy HTTPS reverse proxy |
 | `VPSDECK_ACME_EMAIL` | ACME account email for that site |
-| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.32.0`); `latest` follows GitHub's newest release |
+| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.33.0`); `latest` follows GitHub's newest release |
 | `VPSDECK_BIN` | Install this local binary instead of downloading |
 | `VPSDECK_SKIP_DOCKER=1` | Skip Docker / Compose packages |
 | `VPSDECK_SKIP_PHP=1` | Skip PHP-FPM and common PHP extensions |
@@ -260,6 +260,9 @@ All settings are environment variables read by `vpsdeck serve`. The installer wr
 | `VPSDECK_CADDYFILE` | `/etc/caddy/Caddyfile` | Main Caddyfile validated before reload |
 | `VPSDECK_CADDY_SITES_DIR` | `/etc/caddy/vpsdeck` | Directory for `site-*.caddy` snippets |
 | `VPSDECK_CADDY_BIN` | `caddy` | Caddy binary |
+| `VPSDECK_CADDY_DATA_DIR` | `/var/lib/caddy/.local/share/caddy` | Caddy certificate storage scanned by the Certificates page (dry-run: `<data>/generated/caddy/data`) |
+| `VPSDECK_LETSENCRYPT_DIR` | `/etc/letsencrypt` | Certbot live/renewal directory for the Certificates page (dry-run: `<data>/generated/letsencrypt`) |
+| `VPSDECK_CERTBOT_BIN` | `certbot` | Certbot binary used for certificate renewal |
 | `VPSDECK_DNS_ZONES_DIR` | `/var/lib/bind/vpsdeck` | Rendered zone files (`db.<domain>`) |
 | `VPSDECK_DNS_CONF_DIR` | `/etc/bind/vpsdeck` | Aggregate `zones.conf` include file |
 | `VPSDECK_NAMED_CHECKZONE` | `named-checkzone` | Zone syntax checker |
@@ -296,7 +299,8 @@ All `/api/*` endpoints except auth bootstrap require a session cookie; state-cha
 | --- | --- |
 | Auth | `GET /api/auth/status`, `POST /api/auth/setup`, `POST /api/auth/login`, `POST /api/auth/logout`, `GET /api/auth/me`, `POST /api/auth/password`, `PUT /api/auth/profile` |
 | System | `GET /api/health`, `GET /api/dashboard`, `GET /api/server`, `POST /api/server/services/{name}/{action}`, `GET /api/settings`, `GET /api/activity` |
-| Websites | `GET|POST /api/sites`, `PUT|DELETE /api/sites/{id}`, `GET /api/sites/{id}/config`, `POST /api/sites/apply`, `GET /api/php` |
+| Websites | `GET|POST /api/sites`, `PUT|DELETE /api/sites/{id}`, `GET /api/sites/{id}/config`, `POST /api/sites/apply`, `GET /api/php`, `GET|PUT /api/sites/{id}/git`, `POST /api/sites/{id}/git/deploy`, `GET /api/sites/{id}/git/releases`, `POST /api/sites/{id}/git/rollback` |
+| Certificates | `GET /api/certificates`, `POST /api/certificates/renew` |
 | Files | `GET /api/files/roots`, `GET /api/files`, `GET /api/files/read`, `GET /api/files/download`, `PUT /api/files/write`, `POST /api/files/mkdir`, `POST /api/files/rename`, `POST /api/files/upload`, `POST /api/files/upload/init`, `PUT /api/files/upload/chunk`, `POST /api/files/upload/complete`, `DELETE /api/files/upload`, `POST /api/files/upload-url`, `POST /api/files/extract`, `DELETE /api/files` |
 | App store | `GET /api/apps`, `POST /api/apps/install` |
 | Panel updates | `GET /api/update/check`, `POST /api/update/apply` |
@@ -326,7 +330,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for request flow, schema and sy
 
 ## Limitations & roadmap
 
-VPSDeck 0.32.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
+VPSDeck 0.33.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
 
 - No 2FA, API tokens, multi-user roles/resellers, web terminal, cron editor or firewall/fail2ban rule editor.
 - The file manager is intentionally limited to `VPSDECK_WEB_ROOT` and static/PHP site roots; it does not browse the whole server filesystem, and there is no archive/zip extraction or folder download yet.
@@ -344,7 +348,7 @@ The feature set was cross-checked against [CloudPanel](https://www.cloudpanel.io
 
 ## Project status
 
-VPSDeck 0.32.0 was built and verified on Debian 13:
+VPSDeck 0.33.0 was built and verified on Debian 13:
 
 - `go test ./...` passes across `integrations`, `panel`, `store` and `system`; `go vet` and `gofmt` are clean.
 - The embedded UI was driven in headless Chromium across every page and flow with zero console or network errors, including file-manager create/edit/upload/conflict/rename/delete flows, light/dark themes and a 390×844 mobile viewport.
@@ -352,6 +356,14 @@ VPSDeck 0.32.0 was built and verified on Debian 13:
 - `scripts/install.sh` passed `bash -n` and its download/checksum URLs match the published release assets; it has not been executed end-to-end on a clean VPS from this environment. Run it on a fresh Debian/Ubuntu VPS (or a snapshot) first and report anything it misses.
 
 ## Changelog
+
+### 0.33.0
+
+- **Git deployment releases & rollback:** every deploy now snapshots the website's document root into a new `git_releases` table (archives under `<data>/git-releases/<site>/`, newest 10 kept per site). Before a redeploy the current files are saved as a *Before deploy* release and after a successful deploy the new state is saved as a *Deploy* release. The Git deployment modal lists releases (#, commit, kind, saved time, size) with a **Roll back** button.
+- `GET /api/sites/{id}/git/releases` lists a site's releases; `POST /api/sites/{id}/git/rollback` with `{release_id, confirm:true}` first snapshots the current files as a *Before rollback* safety release, then atomically swaps the chosen release into the document root (same safe extract + ownership-preserving swap as site backup restore) and updates the deploy record. Audited as `site.git_rollback`. Tests: `TestGitReleasesAndRollback`, `TestGitReleasePrune`.
+- **Certificates page (Hosting → Certificates):** lists TLS certificates found on the server — Caddy-managed certificates from Caddy's storage, Certbot certificates from `/etc/letsencrypt/live`, and custom certificate files configured on websites — with domains, issuer, expiry date and days left, status (Valid / Expiring soon / Expired), matched website and source. Summary counts highlight expiring (≤30 days) and expired certificates. `GET /api/certificates`.
+- **Certificate renewal:** `POST /api/certificates/renew` with `{source:"caddy"|"certbot", name, confirm:true}` or `{all:true, confirm:true}`. Caddy certificates are renewed by moving the stored certificate files aside (backed up under `<data>/cert-backups`), reloading Caddy and waiting for a certificate with a new serial number; the original files are restored if Caddy does not deliver in time. Certbot certificates run `certbot renew --force-renewal --cert-name <name>` (renew-all runs one `certbot renew --force-renewal`). Renewals are audited as `certificates.renew`. Tests: `TestCertificatesListing`, `TestRenewCaddyCertificate`, `TestRenewCaddyCertificateRestoresOnTimeout`, `TestRenewCertbotCertificate`, `TestRenewAllCertificates`; the Chromium flow covers the page, renew confirm dialog and the Git rollback modal.
+- New env vars `VPSDECK_CADDY_DATA_DIR`, `VPSDECK_LETSENCRYPT_DIR` and `VPSDECK_CERTBOT_BIN`; `/api/certificates` is included in the `sites` API-token scope. Version 0.33.0.
 
 ### 0.32.0
 

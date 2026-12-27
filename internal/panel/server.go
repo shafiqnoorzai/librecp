@@ -67,6 +67,9 @@ type Server struct {
 	clock       func() time.Time
 	cronFile    string
 
+	certRenewTimeout  time.Duration
+	certRenewInterval time.Duration
+
 	twofaMu         sync.Mutex
 	twofaChallenges map[string]twoFactorChallenge
 
@@ -114,6 +117,8 @@ func New(cfg config.Config, st *store.Store, runner system.Runner, metrics *syst
 			}
 			return defaultCronFile
 		}(),
+		certRenewTimeout:  45 * time.Second,
+		certRenewInterval: 250 * time.Millisecond,
 	}
 	s.notifyServices = func(ctx context.Context) []system.Service { return system.Services(ctx, s.runner) }
 	s.caddy = &integrations.Caddy{Bin: cfg.CaddyBin, Caddyfile: cfg.Caddyfile, SitesDir: cfg.CaddySitesDir, DataDir: cfg.DataDir, DryRun: cfg.DryRun, Runner: runner}
@@ -186,6 +191,8 @@ func (s *Server) routes() {
 	m.Handle("GET /api/sites/{id}/git", s.auth(http.HandlerFunc(s.handleGetGitDeploy)))
 	m.Handle("PUT /api/sites/{id}/git", s.auth(http.HandlerFunc(s.handleUpdateGitDeploy)))
 	m.Handle("POST /api/sites/{id}/git/deploy", s.auth(http.HandlerFunc(s.handleDeployGit)))
+	m.Handle("GET /api/sites/{id}/git/releases", s.auth(http.HandlerFunc(s.handleListGitReleases)))
+	m.Handle("POST /api/sites/{id}/git/rollback", s.auth(http.HandlerFunc(s.handleRollbackGit)))
 	m.Handle("GET /api/remote-servers", s.auth(http.HandlerFunc(s.handleListRemoteServers)))
 	m.Handle("POST /api/remote-servers", s.auth(http.HandlerFunc(s.handleCreateRemoteServer)))
 	m.Handle("PUT /api/remote-servers/{id}", s.auth(http.HandlerFunc(s.handleUpdateRemoteServer)))
@@ -201,6 +208,8 @@ func (s *Server) routes() {
 	m.Handle("DELETE /api/cloud-providers/{provider}/servers/{id}", s.auth(http.HandlerFunc(s.handleCloudDeleteServer)))
 	m.Handle("POST /api/sites/apply", s.auth(http.HandlerFunc(s.handleApplySites)))
 	m.Handle("GET /api/php", s.auth(http.HandlerFunc(s.handlePHPInfo)))
+	m.Handle("GET /api/certificates", s.auth(http.HandlerFunc(s.handleListCertificates)))
+	m.Handle("POST /api/certificates/renew", s.auth(http.HandlerFunc(s.handleRenewCertificate)))
 
 	m.Handle("GET /api/apps", s.auth(http.HandlerFunc(s.handleApps)))
 	m.Handle("POST /api/apps/install", s.auth(http.HandlerFunc(s.handleInstallApp)))

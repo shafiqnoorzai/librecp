@@ -188,9 +188,11 @@ flowchart LR
 
 - Cloudflare client (`internal/integrations/cloudflare.go`) + `panel/cloudflare.go`: token in settings, zones/records/TLS endpoints and `pages/cloudflare.js`.
 - Git deploy (`panel/git_deploy.go`, `git_deploys` table, Websites modal): URL/branch validation, clone/fetch/reset via Runner, ownership restore, audit.
+- **Git releases & rollback (0.33.0):** `panel/git_releases.go` + `git_releases` table; archives live under `<data>/git-releases/<site>/` and the newest `gitReleaseKeep` (10) are kept. `handleDeployGit` records a `before_deploy` snapshot before a redeploy and a `deploy` snapshot after success; `GET /api/sites/{id}/git/releases` lists them and `POST /api/sites/{id}/git/rollback` (`{release_id, confirm:true}`) first saves a `before_rollback` safety release, then swaps the chosen archive into the root via `swapSiteRootFromArchive` (shared with site backup restore: safe extract, ownership/mode preserved, atomic rename swap). Audited as `site.git_rollback`; the Websites Git modal renders the release table and a rollback confirmation.
+- **Certificates & renewal (0.33.0):** `panel/certificates.go` scans `<CaddyDataDir>/certificates/<issuer>/<name>/*.crt`, `<LetsEncryptDir>/live/<name>/cert.pem` (renewable when `renewal/<name>.conf` exists) and website `CertFile` paths for `tls_mode=custom`; `certificateEntry` reports domains, issuer, expiry, `days_left`, `status` (expired / expiring ≤30 days / valid), matched websites and `renewable`. `GET /api/certificates`; `POST /api/certificates/renew` takes `{source:"caddy"|"certbot", name, confirm:true}` or `{all:true, confirm:true}`. Caddy renewal moves the certificate dir's files to `<data>/cert-backups/<name>-<ts>`, runs `systemctl reload caddy`, polls (default 45 s, `certRenewTimeout`) for a certificate with a different serial, and restores the originals + reloads again on timeout; Certbot renewal runs `certbot renew --force-renewal --cert-name <name>`. Audited as `certificates.renew`; UI `pages/certificates.js`.
 - Deliverability (`panel/deliverability.go`, `pages/deliverability.js`): per-mail-domain DNS checks with `net.DefaultResolver` + `docker exec postqueue -p` queue count; pure helpers `findSPF/findDMARC/findDKIM/parseQueueCount` tested.
 - Remote servers (`panel/remote_servers.go`, `remote_servers` table, `pages/servers.js`): CRUD + GET-only checks (`/api/health`, `/api/dashboard`) with optional Bearer token; token redacted in API and UI.
-- Tests: `TestCloudflareClient`, `TestGitDeployAPI`, `TestRemoteServersAPI`, `TestDeliverabilityHelpers`.
+- Tests: `TestCloudflareClient`, `TestGitDeployAPI`, `TestGitReleasesAndRollback`, `TestGitReleasePrune`, `TestCertificatesListing`, `TestRenewCaddyCertificate`, `TestRenewCaddyCertificateRestoresOnTimeout`, `TestRenewCertbotCertificate`, `TestRenewAllCertificates`, `TestRemoteServersAPI`, `TestDeliverabilityHelpers`.
 
 ### Cron and PHP settings
 
@@ -244,6 +246,7 @@ erDiagram
 - `mail_domains`, `mailboxes`, `aliases` (mirror of Docker Mailserver state)
 - `backups` — add `auto` flag (migration adds the column to existing databases), plus `backup_schedule` (single-row schedule and last-run status)
 - `app_installs` (app id/name, domain, site id, root/database identifiers, admin user/path, stack slug, status/detail, timestamps; never passwords)
+- `git_deploys` (per-site repo/branch/last result) and `git_releases` (site id, `commit_hash`, branch, kind `deploy|before_deploy|before_rollback`, archive filename, size, created_at)
 
 Migrations run on startup with `CREATE TABLE IF NOT EXISTS`; SQLite uses WAL mode, foreign keys, and a 5-second busy timeout. A single connection is used to keep write transactions simple.
 

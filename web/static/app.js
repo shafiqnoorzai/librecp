@@ -7,6 +7,7 @@ import {
 
 import * as dashboard from "./js/pages/dashboard.js";
 import * as websites from "./js/pages/websites.js";
+import * as certificates from "./js/pages/certificates.js";
 import * as files from "./js/pages/files.js";
 import * as apps from "./js/pages/apps.js";
 import * as domains from "./js/pages/domains.js";
@@ -31,6 +32,7 @@ import * as settings from "./js/pages/settings.js";
 const routes = {
   dashboard: { title: "Overview", renderer: dashboard.render },
   websites: { title: "Websites", renderer: websites.render },
+  certificates: { title: "Certificates", renderer: certificates.render },
   files: { title: "File manager", renderer: files.render },
   apps: { title: "App store", renderer: apps.render },
   domains: { title: "Domains", renderer: domains.render },
@@ -55,7 +57,7 @@ const routes = {
 
 const navGroups = [
   { label: "Overview", items: [["dashboard", "Overview", "dashboard"]] },
-  { label: "Hosting", items: [["websites", "Websites", "globe"], ["apps", "App store", "grid"], ["files", "Files", "folder"], ["domains", "Domains", "network"], ["dns", "DNS", "layers"], ["cloudflare", "Cloudflare", "globe"], ["email", "Email", "mail"], ["deliverability", "Deliverability", "send"]] },
+  { label: "Hosting", items: [["websites", "Websites", "globe"], ["certificates", "Certificates", "lock"], ["apps", "App store", "grid"], ["files", "Files", "folder"], ["domains", "Domains", "network"], ["dns", "DNS", "layers"], ["cloudflare", "Cloudflare", "globe"], ["email", "Email", "mail"], ["deliverability", "Deliverability", "send"]] },
   { label: "Infrastructure", items: [["docker", "Docker", "box"], ["databases", "Databases", "database"], ["backups", "Backups", "archive"], ["servers", "Servers", "server"], ["providers", "Cloud providers", "globe"]] },
   { label: "System", items: [["server", "Server", "server"], ["security", "Security", "shield"], ["logs", "Logs", "terminal"], ["cron", "Cron", "clock"], ["users", "Users", "user"], ["notifications", "Notifications", "bell"], ["activity", "Activity", "activity"], ["settings", "Settings", "sliders"]] },
 ];

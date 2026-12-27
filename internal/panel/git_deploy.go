@@ -194,6 +194,14 @@ func (s *Server) handleDeployGit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	} else {
+		curCommit := ""
+		if out, _, err := s.runGit(ctx, root, "rev-parse", "--short", "HEAD"); err == nil {
+			curCommit = strings.TrimSpace(out)
+		}
+		if _, err := s.createGitReleaseSnapshot(site, curCommit, branch, "before_deploy"); err != nil {
+			failDeploy("could not save a snapshot of the current files before deploying: " + err.Error())
+			return
+		}
 		if _, stderr, err := s.runGit(ctx, root, "remote", "set-url", "origin", repo); err != nil {
 			if _, stderr2, err2 := s.runGit(ctx, root, "remote", "add", "origin", repo); err2 != nil {
 				failDeploy("could not configure origin remote: " + strings.TrimSpace(stderr) + " " + strings.TrimSpace(stderr2))
@@ -219,18 +227,25 @@ func (s *Server) handleDeployGit(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	detail := "Deployed branch " + branch
+	if commit != "" {
+		detail += " at " + commit
+	}
+	release, snapErr := s.createGitReleaseSnapshot(site, commit, branch, "deploy")
+	var relID int64
+	if snapErr != nil {
+		detail += " (release snapshot failed: " + snapErr.Error() + ")"
+	} else {
+		relID = release.ID
+		s.pruneGitReleases(site.ID)
+	}
 	cfg.LastCommit = commit
 	cfg.LastStatus = "success"
-	cfg.LastDetail = "Deployed branch " + branch + (func() string {
-		if commit != "" {
-			return " at " + commit
-		}
-		return ""
-	})()
+	cfg.LastDetail = detail
 	cfg.LastDeployedAt = time.Now().Unix()
 	_ = s.store.SaveGitDeploy(cfg)
 	s.audit(r, "site.git_deploy", site.Domain, "success", cfg.LastDetail)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "commit": commit, "deploy": cfg, "message": "Deployed from Git: " + cfg.LastDetail})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "commit": commit, "release_id": relID, "deploy": cfg, "message": "Deployed from Git: " + cfg.LastDetail})
 }
 
 func strconvParseID(s string) (int64, error) {

@@ -60,7 +60,7 @@ func scopeArea(path string) string {
 	switch {
 	case path == "/api/sites" || strings.HasPrefix(path, "/api/sites/"):
 		return "sites"
-	case strings.HasPrefix(path, "/api/files"), strings.HasPrefix(path, "/api/domains"), strings.HasPrefix(path, "/api/dns"), strings.HasPrefix(path, "/api/cron"), strings.HasPrefix(path, "/api/apps"):
+	case strings.HasPrefix(path, "/api/files"), strings.HasPrefix(path, "/api/domains"), strings.HasPrefix(path, "/api/dns"), strings.HasPrefix(path, "/api/cron"), strings.HasPrefix(path, "/api/apps"), strings.HasPrefix(path, "/api/certificates"):
 		return "sites"
 	case strings.HasPrefix(path, "/api/backups"):
 		return "backups"

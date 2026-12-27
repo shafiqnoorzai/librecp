@@ -216,6 +216,16 @@ func (s *Store) migrate() error {
 			last_deployed_at INTEGER NOT NULL DEFAULT 0,
 			updated_at INTEGER NOT NULL DEFAULT 0
 		)`,
+		`CREATE TABLE IF NOT EXISTS git_releases (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			site_id INTEGER NOT NULL,
+			commit_hash TEXT NOT NULL DEFAULT '',
+			branch TEXT NOT NULL DEFAULT '',
+			kind TEXT NOT NULL DEFAULT 'deploy',
+			archive TEXT NOT NULL,
+			size_bytes INTEGER NOT NULL DEFAULT 0,
+			created_at INTEGER NOT NULL
+		)`,
 		`CREATE TABLE IF NOT EXISTS remote_servers (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			name TEXT NOT NULL,

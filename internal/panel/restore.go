@@ -284,22 +284,31 @@ func (s *Server) schedulePanelRestart() error {
 // document root, then atomically swaps it into place. A safety backup of the
 // current files is created first and returned so the caller can report it.
 func (s *Server) restoreSiteBackup(archive string, site store.Site) (store.Backup, error) {
-	root := filepath.Clean(site.RootPath)
-	info, err := os.Lstat(root)
-	if err != nil {
-		return store.Backup{}, fmt.Errorf("site root is not readable: %w", err)
-	}
-	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
-		return store.Backup{}, errors.New("site root is not a regular directory")
-	}
 	safety, err := s.createSiteBackup(site, true)
 	if err != nil {
 		return store.Backup{}, fmt.Errorf("could not create safety backup: %w", err)
 	}
+	if err := swapSiteRootFromArchive(archive, site); err != nil {
+		return store.Backup{}, err
+	}
+	return safety, nil
+}
+
+// swapSiteRootFromArchive extracts a site tar.gz beside the document root and
+// atomically swaps it into place, keeping the root's owner and mode.
+func swapSiteRootFromArchive(archive string, site store.Site) error {
+	root := filepath.Clean(site.RootPath)
+	info, err := os.Lstat(root)
+	if err != nil {
+		return fmt.Errorf("site root is not readable: %w", err)
+	}
+	if info.Mode()&os.ModeSymlink != 0 || !info.IsDir() {
+		return errors.New("site root is not a regular directory")
+	}
 	parent := filepath.Dir(root)
 	tmp, err := os.MkdirTemp(parent, ".vpsdeck-restore-*")
 	if err != nil {
-		return store.Backup{}, fmt.Errorf("could not create restore directory: %w", err)
+		return fmt.Errorf("could not create restore directory: %w", err)
 	}
 	keepTmp := false
 	defer func() {
@@ -308,29 +317,29 @@ func (s *Server) restoreSiteBackup(archive string, site store.Site) (store.Backu
 		}
 	}()
 	if err := integrations.ExtractArchive(archive, "tar.gz", tmp, 0); err != nil {
-		return store.Backup{}, fmt.Errorf("backup archive is invalid: %w", err)
+		return fmt.Errorf("backup archive is invalid: %w", err)
 	}
 	var uid, gid int
 	if st, ok := info.Sys().(*syscall.Stat_t); ok {
 		uid, gid = int(st.Uid), int(st.Gid)
 	}
 	if err := os.Chmod(tmp, info.Mode().Perm()); err != nil {
-		return store.Backup{}, err
+		return err
 	}
 	if err := chownTree(tmp, uid, gid); err != nil {
-		return store.Backup{}, fmt.Errorf("could not set restored file ownership: %w", err)
+		return fmt.Errorf("could not set restored file ownership: %w", err)
 	}
 	old := root + ".vpsdeck-old-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	if err := os.Rename(root, old); err != nil {
-		return store.Backup{}, fmt.Errorf("could not move the current site aside: %w", err)
+		return fmt.Errorf("could not move the current site aside: %w", err)
 	}
 	if err := os.Rename(tmp, root); err != nil {
 		_ = os.Rename(old, root)
-		return store.Backup{}, fmt.Errorf("could not swap restored files into place: %w", err)
+		return fmt.Errorf("could not swap restored files into place: %w", err)
 	}
 	keepTmp = true
 	if err := os.RemoveAll(old); err != nil {
-		return safety, fmt.Errorf("restored files are in place, but the old directory %s could not be removed: %w", old, err)
+		return fmt.Errorf("restored files are in place, but the old directory %s could not be removed: %w", old, err)
 	}
-	return safety, nil
+	return nil
 }

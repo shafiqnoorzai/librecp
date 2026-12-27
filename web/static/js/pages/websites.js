@@ -1,6 +1,6 @@
 import { api } from "../runtime.js";
 import {
-  icon, esc, toast, openModal, confirmDialog, setBusy, showFormError, hideFormError, bindCopyButtons,
+  icon, esc, toast, openModal, confirmDialog, setBusy, showFormError, hideFormError, bindCopyButtons, fmtBytes, fmtDateTime,
 } from "../ui.js";
 
 let pageData = null;
@@ -388,6 +388,31 @@ async function openDNSCheck(site) {
   load();
 }
 
+function gitReleaseKind(kind) {
+  switch (kind) {
+    case "deploy": return `<span class="badge badge-teal">Deploy</span>`;
+    case "before_deploy": return `<span class="badge badge-amber">Before deploy</span>`;
+    case "before_rollback": return `<span class="badge badge-blue">Before rollback</span>`;
+    default: return `<span class="badge">${esc(kind || "release")}</span>`;
+  }
+}
+
+function gitReleasesHTML(items) {
+  if (!items.length) {
+    return `<p class="form-note">No releases saved yet. Every deploy saves a snapshot here; roll back to any snapshot if a deploy goes wrong.</p>`;
+  }
+  return `<div class="table-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="data">
+    <thead><tr><th>Release</th><th>Commit</th><th>Kind</th><th>Saved</th><th>Size</th><th class="right">Action</th></tr></thead>
+    <tbody>${items.map((r) => `<tr>
+      <td><b>#${esc(String(r.id))}</b></td>
+      <td><code class="mono" title="${esc(r.commit || "")}">${esc((r.commit || "—").slice(0, 12))}</code><div class="cell-sub">${esc(r.branch || "")}</div></td>
+      <td>${gitReleaseKind(r.kind)}</td>
+      <td>${esc(fmtDateTime(r.created_at))}</td>
+      <td>${esc(fmtBytes(r.size_bytes || 0))}</td>
+      <td><div class="row-actions"><button type="button" class="btn btn-sm" data-git-rollback="${esc(String(r.id))}" title="Roll back to this release">${icon("restart")}Roll back</button></div></td>
+    </tr>`).join("")}</tbody></table></div>`;
+}
+
 async function openGitDeploy(site) {
   let info;
   try {
@@ -396,17 +421,32 @@ async function openGitDeploy(site) {
     toast(err.message || "Could not load Git settings.", "error");
     return;
   }
+  let releases = [];
+  let releaseKeep = 10;
+  try {
+    const rl = await api(`/sites/${site.id}/git/releases`);
+    releases = rl.items || [];
+    releaseKeep = rl.keep || 10;
+  } catch (err) { /* releases are optional for the deploy form */ }
   const d = info.deploy || {};
   const body = `<form id="git-form" novalidate>
     <div class="form-error" id="git-error" role="alert"></div>
-    <div class="notice" style="margin-bottom:12px">${icon("info")}<div>First deploy requires an <strong>empty document root</strong>. Subsequent deploys fetch the branch and reset the working tree to it (<code>git fetch</code> + <code>git reset --hard</code>) — commit or back up local edits first.</div></div>
+    <div class="notice" style="margin-bottom:12px">${icon("info")}<div>First deploy requires an <strong>empty document root</strong>. Subsequent deploys save a snapshot of the current files, fetch the branch and reset the working tree to it (<code>git fetch</code> + <code>git reset --hard</code>).</div></div>
     <div class="form-grid">
       <div class="field span-2"><label for="git-repo">Repository URL</label><input class="input mono" id="git-repo" value="${esc(d.repo_url || "")}" placeholder="https://github.com/you/site.git" autocomplete="off" spellcheck="false"><div class="hint">https://, ssh:// or git@host:path. For private repos, use a deploy token URL or SSH key on the server (non-interactive prompts are disabled).</div></div>
       <div class="field"><label for="git-branch">Branch</label><input class="input mono" id="git-branch" value="${esc(d.branch || "main")}" placeholder="main" autocomplete="off" spellcheck="false"></div>
       <div class="field"><label>Last deploy</label><div class="form-note" style="margin-top:8px">${d.last_deployed_at ? `${esc(d.last_status || "")} ${d.last_commit ? "· " + esc(d.last_commit) : ""} · ${esc(new Date(d.last_deployed_at * 1000).toLocaleString())}` : "Never deployed"}${info.has_git ? " · .git present" : " · no .git yet"}</div></div>
     </div>
     ${d.last_detail ? `<p class="form-note" style="margin-top:8px">${esc(d.last_detail)}</p>` : ""}
-  </form>`;
+  </form>
+  <div style="margin-top:18px">
+    <div class="row" style="justify-content:space-between;align-items:center;margin-bottom:8px">
+      <div><b>Releases</b> <span class="form-note">· roll back to a previous snapshot</span></div>
+      <span class="form-note">Keeping the newest ${esc(String(releaseKeep))}</span>
+    </div>
+    <div class="form-error" id="git-release-error" role="alert"></div>
+    ${gitReleasesHTML(releases)}
+  </div>`;
   const m = openModal({
     title: `Git deployment · ${site.name || site.domain}`,
     sub: site.domain,
@@ -416,6 +456,7 @@ async function openGitDeploy(site) {
   });
   const q = (sel) => m.bodyEl.querySelector(sel);
   const err = q("#git-error");
+  const relErr = q("#git-release-error");
   const saveCfg = async () => {
     const payload = { repo_url: q("#git-repo").value.trim(), branch: q("#git-branch").value.trim() };
     if (!payload.repo_url) { showFormError(err, "Enter the repository URL."); return null; }
@@ -439,6 +480,27 @@ async function openGitDeploy(site) {
       toast(res.message || "Deployed from Git.");
       m.close();
     } catch (ex) { setBusy(b, false); showFormError(err, ex.message || "Deploy failed."); }
+  });
+  m.bodyEl.addEventListener("click", async (ev) => {
+    const btn = ev.target.closest ? ev.target.closest("[data-git-rollback]") : null;
+    if (!btn) return;
+    const rel = releases.find((x) => String(x.id) === btn.dataset.gitRollback);
+    if (!rel) return;
+    hideFormError(relErr);
+    const ok = await confirmDialog({
+      title: "Roll back to this release?",
+      message: `Restore the files from release <b>#${esc(String(rel.id))}</b> (${esc(rel.commit || "no commit")}, ${esc(fmtDateTime(rel.created_at))}).<br><span class="muted">The current files are saved as a safety snapshot first.</span>`,
+      confirmText: "Roll back",
+      danger: true,
+    });
+    if (!ok) return;
+    setBusy(btn, true, "Rolling back…");
+    try {
+      const res = await api(`/sites/${site.id}/git/rollback`, { method: "POST", body: { release_id: rel.id, confirm: true } });
+      toast(res.message || "Rolled back to the release.");
+      m.close();
+      openGitDeploy(site);
+    } catch (ex) { setBusy(btn, false); showFormError(relErr, ex.message || "Rollback failed."); }
   });
 }
 

@@ -169,6 +169,18 @@ type GitDeploy struct {
 	UpdatedAt      int64  `json:"updated_at"`
 }
 
+// GitRelease is a saved snapshot of a website's deployed files, used for rollback.
+type GitRelease struct {
+	ID        int64  `json:"id"`
+	SiteID    int64  `json:"site_id"`
+	Commit    string `json:"commit"`
+	Branch    string `json:"branch"`
+	Kind      string `json:"kind"` // deploy, before_deploy, before_rollback
+	Archive   string `json:"archive"`
+	Size      int64  `json:"size_bytes"`
+	CreatedAt int64  `json:"created_at"`
+}
+
 // RemoteServer is another VPSDeck instance monitored from this panel.
 type RemoteServer struct {
 	ID            int64  `json:"id"`

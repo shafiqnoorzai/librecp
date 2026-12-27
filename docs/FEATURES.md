@@ -21,15 +21,16 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 
 ## Feature matrix
 
-| Capability | Common in panels | VPSDeck 0.32.0 |
+| Capability | Common in panels | VPSDeck 0.33.0 |
 | --- | --- | --- |
 | Static, PHP and reverse-proxy websites | Yes | Yes — Caddy blocks with validation and rollback |
 | Automatic HTTPS / custom certificates | Yes | Yes — Let's Encrypt via Caddy, internal, custom files, or HTTP only |
+| Certificate expiry dashboard & renewal | Sometimes | Yes — Certificates page lists Caddy, Certbot and custom certificates with expiry, days left, status, issuer and matched website; one-click Renew (Caddy: move cert aside + reload; Certbot: `certbot renew --force-renewal`) and Renew all |
 | Domain aliases | Yes | Yes — CNAME/A serve the same site and get their own certificate |
 | DNS records and zone export | Yes | Yes — A, AAAA, CNAME, MX, TXT, NS, SRV, CAA; BIND zone render, check, reload, export |
 | Domain renewal tracking | Sometimes | Yes — registrar, expiry, nameservers, notes; expiring-soon indicators |
 | Local DNS publishing | Yes (Hestia/Virtualmin) | Yes — BIND 9 with `named-checkzone` validation and atomically restored failures |
-| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.32.0 — zone export and copy-ready records provided instead |
+| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.33.0 — zone export and copy-ready records provided instead |
 | Docker containers (run, start/stop, logs, inspect) | Yes | Yes — with CPU/memory stats and masked secret env vars |
 | Docker Compose stacks | Yes (Coolify/1Panel) | Yes — managed stacks with validated deploy, edit/redeploy, restart, down and remove |
 | Images, volumes, networks | Yes | Yes — list, pull/create, remove |
@@ -51,7 +52,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | Cloud provider APIs (Hetzner / DigitalOcean / Vultr / Linode) | Yes | Yes — connect API tokens, list servers, create servers with region/size/OS/SSH-key dropdowns, delete with typed confirmation, start/stop/reboot |
 | Website DNS checks | Yes | Yes — per-site DNS check modal: A/AAAA/www (CNAME)/MX/SPF compared with server IPs and mail hosting, OK/Warning/Missing/Wrong badges with expected vs found and hints |
 | Cloudflare DNS/TLS | Yes | Yes — API token connection, zone records (A/AAAA/CNAME/TXT/MX) create/list/edit/delete, proxy toggle, SSL mode + Always Use HTTPS, automatic A/AAAA/www CNAME creation, update and cleanup for websites, one-click sync for existing sites with ownership tracking + confirmation diff preview |
-| Git deployment / staging | Yes | Git deploy per static/PHP website: repo URL + branch, clone on empty root, fetch/reset on later deploys, last commit/status; no separate staging environment yet |
+| Git deployment / staging | Yes | Git deploy per static/PHP website: repo URL + branch, clone on empty root, fetch/reset on later deploys; every deploy snapshots the site (before-deploy + deployed state, newest 10 kept) and the Git modal lists releases with one-click rollback (safety snapshot first); no separate staging environment yet |
 | Mail deliverability | Yes | Deliverability page: SPF, DKIM, DMARC policy, MX, A/AAAA, PTR checks per mail domain + Postfix queue status |
 | Multi-server management | Yes | Servers page: local + remote VPSDeck instances over the REST API with Bearer tokens, health/version/metrics checks (monitoring/automation foundation; no remote mutations yet) |
 | Users, roles & API tokens | Yes | Yes — Administrator / Operator / Viewer roles enforced server-side, admin Users page, per-user API bearer tokens with scopes (read-only, sites, backups, cloud), expiry and revoke; Active sessions list with per-session revoke and sign out other sessions |

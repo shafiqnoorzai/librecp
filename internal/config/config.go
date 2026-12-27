@@ -8,7 +8,7 @@ import (
 )
 
 // Version is set at build time with -ldflags "-X .../internal/config.Version=x.y.z".
-var Version = "0.32.0"
+var Version = "0.33.0"
 
 // Config holds runtime configuration for VPSDeck. Every value can be overridden
 // with an environment variable so the panel stays easy to deploy and test.
@@ -18,6 +18,9 @@ type Config struct {
 	WebRoot          string
 	Caddyfile        string
 	CaddySitesDir    string
+	CaddyDataDir     string
+	LetsEncryptDir   string
+	CertbotBin       string
 	CaddyBin         string
 	ZoneDir          string
 	DNSConfDir       string
@@ -43,11 +46,15 @@ func Load() Config {
 	dryRun := envBool("VPSDECK_DRY_RUN", false)
 	caddyfile := env("VPSDECK_CADDYFILE", "/etc/caddy/Caddyfile")
 	caddySites := env("VPSDECK_CADDY_SITES_DIR", "/etc/caddy/vpsdeck")
+	caddyData := env("VPSDECK_CADDY_DATA_DIR", "/var/lib/caddy/.local/share/caddy")
+	letsEncrypt := env("VPSDECK_LETSENCRYPT_DIR", "/etc/letsencrypt")
 	zoneDir := env("VPSDECK_DNS_ZONES_DIR", "/var/lib/bind/vpsdeck")
 	dnsConfDir := env("VPSDECK_DNS_CONF_DIR", "/etc/bind/vpsdeck")
 	if dryRun {
 		caddyfile = filepath.Join(dataDir, "generated", "caddy", "Caddyfile")
 		caddySites = filepath.Join(dataDir, "generated", "caddy", "sites")
+		caddyData = filepath.Join(dataDir, "generated", "caddy", "data")
+		letsEncrypt = filepath.Join(dataDir, "generated", "letsencrypt")
 		zoneDir = filepath.Join(dataDir, "generated", "bind", "zones")
 		dnsConfDir = filepath.Join(dataDir, "generated", "bind", "conf")
 	}
@@ -57,6 +64,9 @@ func Load() Config {
 		WebRoot:          filepath.Clean(env("VPSDECK_WEB_ROOT", "/var/www/vpsdeck")),
 		Caddyfile:        caddyfile,
 		CaddySitesDir:    caddySites,
+		CaddyDataDir:     caddyData,
+		LetsEncryptDir:   letsEncrypt,
+		CertbotBin:       env("VPSDECK_CERTBOT_BIN", "certbot"),
 		CaddyBin:         env("VPSDECK_CADDY_BIN", "caddy"),
 		ZoneDir:          zoneDir,
 		DNSConfDir:       dnsConfDir,

@@ -144,6 +144,18 @@ type APIToken struct {
 	ExpiresAt  int64    `json:"expires_at"`
 }
 
+// CloudflareDNSRecord links a VPSDeck website to a DNS record managed in Cloudflare.
+type CloudflareDNSRecord struct {
+	ID        int64  `json:"id"`
+	SiteID    int64  `json:"site_id"`
+	ZoneID    string `json:"zone_id"`
+	RecordID  string `json:"record_id"`
+	Name      string `json:"name"`
+	Type      string `json:"type"`
+	CreatedAt int64  `json:"created_at"`
+	UpdatedAt int64  `json:"updated_at"`
+}
+
 // GitDeploy stores per-website Git deployment configuration and last result.
 type GitDeploy struct {
 	SiteID         int64  `json:"site_id"`

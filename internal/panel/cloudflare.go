@@ -3,6 +3,7 @@ package panel
 import (
 	"context"
 	"errors"
+	"fmt"
 	"net/http"
 	"os"
 	"strings"
@@ -35,7 +36,10 @@ func (s *Server) cloudflareClient() (*integrations.Cloudflare, error) {
 
 func (s *Server) handleGetCloudflare(w http.ResponseWriter, r *http.Request) {
 	token, _ := s.store.GetSetting(cloudflareTokenKey)
-	out := map[string]any{"configured": strings.TrimSpace(token) != "", "zones": []integrations.CFZone{}}
+	out := map[string]any{
+		"configured": strings.TrimSpace(token) != "", "zones": []integrations.CFZone{},
+		"auto_dns": s.cloudflareAutoDNSEnabled(), "auto_dns_proxied": s.cloudflareAutoDNSProxied(),
+	}
 	if strings.TrimSpace(token) == "" {
 		writeJSON(w, http.StatusOK, out)
 		return
@@ -54,8 +58,27 @@ func (s *Server) handleGetCloudflare(w http.ResponseWriter, r *http.Request) {
 }
 
 type cloudflareConnectRequest struct {
-	Token      string `json:"token"`
-	ClearToken bool   `json:"clear_token"`
+	Token          string `json:"token"`
+	ClearToken     bool   `json:"clear_token"`
+	AutoDNS        *bool  `json:"auto_dns"`
+	AutoDNSProxied *bool  `json:"auto_dns_proxied"`
+}
+
+func (s *Server) saveCloudflareAutoSettings(req cloudflareConnectRequest) {
+	if req.AutoDNS != nil {
+		val := "0"
+		if *req.AutoDNS {
+			val = "1"
+		}
+		_ = s.store.SetSetting(cloudflareAutoDNSKey, val)
+	}
+	if req.AutoDNSProxied != nil {
+		val := "0"
+		if *req.AutoDNSProxied {
+			val = "1"
+		}
+		_ = s.store.SetSetting(cloudflareAutoProxiedKey, val)
+	}
 }
 
 func (s *Server) handleUpdateCloudflare(w http.ResponseWriter, r *http.Request) {
@@ -64,14 +87,34 @@ func (s *Server) handleUpdateCloudflare(w http.ResponseWriter, r *http.Request) 
 		s.fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	s.saveCloudflareAutoSettings(req)
 	if req.ClearToken {
 		_ = s.store.SetSetting(cloudflareTokenKey, "")
 		s.audit(r, "cloudflare.update", "Cloudflare", "success", "Disconnected Cloudflare")
-		writeJSON(w, http.StatusOK, map[string]any{"configured": false, "zones": []integrations.CFZone{}})
+		writeJSON(w, http.StatusOK, map[string]any{
+			"configured": false, "zones": []integrations.CFZone{},
+			"auto_dns": s.cloudflareAutoDNSEnabled(), "auto_dns_proxied": s.cloudflareAutoDNSProxied(),
+		})
 		return
 	}
 	tok := strings.TrimSpace(req.Token)
 	if tok == "" {
+		existing, _ := s.store.GetSetting(cloudflareTokenKey)
+		if strings.TrimSpace(existing) != "" && (req.AutoDNS != nil || req.AutoDNSProxied != nil) {
+			s.audit(r, "cloudflare.update", "Cloudflare DNS automation", "success", fmt.Sprintf("auto_dns=%v proxied=%v", s.cloudflareAutoDNSEnabled(), s.cloudflareAutoDNSProxied()))
+			cf := &integrations.Cloudflare{Token: strings.TrimSpace(existing), BaseURL: strings.TrimSpace(os.Getenv("VPSDECK_CLOUDFLARE_API_URL")), Client: s.appHTTP}
+			ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+			defer cancel()
+			zones, _ := cf.ListZones(ctx)
+			if zones == nil {
+				zones = []integrations.CFZone{}
+			}
+			writeJSON(w, http.StatusOK, map[string]any{
+				"configured": true, "zones": zones,
+				"auto_dns": s.cloudflareAutoDNSEnabled(), "auto_dns_proxied": s.cloudflareAutoDNSProxied(),
+			})
+			return
+		}
 		s.fail(w, http.StatusBadRequest, "Enter a Cloudflare API token.")
 		return
 	}
@@ -88,7 +131,10 @@ func (s *Server) handleUpdateCloudflare(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	s.audit(r, "cloudflare.update", "Cloudflare", "success", "Connected Cloudflare API token")
-	writeJSON(w, http.StatusOK, map[string]any{"configured": true, "zones": zones})
+	writeJSON(w, http.StatusOK, map[string]any{
+		"configured": true, "zones": zones,
+		"auto_dns": s.cloudflareAutoDNSEnabled(), "auto_dns_proxied": s.cloudflareAutoDNSProxied(),
+	})
 }
 
 func (s *Server) handleCloudflareRecords(w http.ResponseWriter, r *http.Request) {

@@ -277,6 +277,12 @@ func (s *Server) handleCreateSite(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	// Automatic Cloudflare DNS (A/AAAA + www CNAME) when Cloudflare is connected.
+	if n, derr := s.syncSiteCloudflareDNS(r.Context(), created); derr != nil {
+		s.audit(r, "cloudflare.dns_auto", created.Domain, "failed", derr.Error())
+	} else if n > 0 {
+		s.audit(r, "cloudflare.dns_auto", created.Domain, "success", fmt.Sprintf("Created/updated %d Cloudflare DNS record(s)", n))
+	}
 	s.audit(r, "site.create", site.Domain, "success", fmt.Sprintf("Created %s site", site.Type))
 	writeJSON(w, http.StatusCreated, map[string]any{"site": created, "apply": result, "message": "Website created. " + result.Message})
 }
@@ -329,6 +335,11 @@ func (s *Server) handleUpdateSite(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
+	if n, derr := s.syncSiteCloudflareDNS(r.Context(), updated); derr != nil {
+		s.audit(r, "cloudflare.dns_auto", updated.Domain, "failed", derr.Error())
+	} else if n > 0 {
+		s.audit(r, "cloudflare.dns_auto", updated.Domain, "success", fmt.Sprintf("Synced %d Cloudflare DNS record(s)", n))
+	}
 	s.audit(r, "site.update", updated.Domain, "success", "Website settings updated")
 	writeJSON(w, http.StatusOK, map[string]any{"site": updated, "apply": result, "message": "Website saved. " + result.Message})
 }
@@ -361,6 +372,11 @@ func (s *Server) handleDeleteSite(w http.ResponseWriter, r *http.Request) {
 		_, _ = s.caddy.Sync(r.Context(), all)
 		s.fail(w, http.StatusInternalServerError, "Could not delete the website.")
 		return
+	}
+	if n, derr := s.cleanupSiteCloudflareDNS(r.Context(), id); derr != nil {
+		s.audit(r, "cloudflare.dns_auto", site.Domain, "failed", "cleanup: "+derr.Error())
+	} else if n > 0 {
+		s.audit(r, "cloudflare.dns_auto", site.Domain, "success", fmt.Sprintf("Removed %d Cloudflare DNS record(s)", n))
 	}
 	s.audit(r, "site.delete", site.Domain, "success", "Website removed; files kept at "+site.RootPath)
 	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "apply": result, "message": "Website removed. Its files were left on disk."})

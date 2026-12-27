@@ -56,8 +56,19 @@ function workspaceHTML() {
           </div>
         </section>
         <section class="panel">
-          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Connection</div><div class="panel-sub">Cloudflare API token</div></div><span class="badge badge-green">Connected</span></div>
-          <div class="panel-body"><p class="form-note">The API token is stored server-side and never shown again. Required permissions: Zone:Read, DNS:Edit, Zone Settings:Edit.</p><div class="row wrap" style="margin-top:12px"><button type="button" class="btn btn-sm" data-cf-disconnect>Disconnect Cloudflare</button></div></div>
+          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Connection &amp; DNS automation</div><div class="panel-sub">Cloudflare API token and automatic records for new websites</div></div><span class="badge badge-green">Connected</span></div>
+          <div class="panel-body">
+            <p class="form-note">The API token is stored encrypted server-side and never shown again. Required permissions: Zone:Read, DNS:Edit, Zone Settings:Edit.</p>
+            <div class="stack" style="gap:9px;margin-top:12px">
+              <label class="check"><input type="checkbox" id="cf-auto-dns" ${data.auto_dns !== false ? "checked" : ""}><span>Automatically create/update <strong>A, AAAA and www CNAME</strong> records when a website is created or its domain changes, and delete them when the website is deleted</span></label>
+              <label class="check"><input type="checkbox" id="cf-auto-proxied" ${data.auto_dns_proxied ? "checked" : ""}><span>Proxy automatically created records through Cloudflare (orange cloud)</span></label>
+            </div>
+            <div class="row wrap" style="margin-top:12px;gap:8px">
+              <button type="button" class="btn btn-sm btn-primary" data-cf-save-auto>${icon("save")}Save DNS automation</button>
+              <button type="button" class="btn btn-sm" data-cf-disconnect>Disconnect Cloudflare</button>
+            </div>
+            <p class="form-note" style="margin-top:10px">Automation only applies to domains inside a zone visible to this token. Records are matched by name/type and updated in place; previously managed records are removed when the domain changes.</p>
+          </div>
         </section>
       </div>
     </div>`;
@@ -178,6 +189,15 @@ export async function render(view) {
       const ok = await confirmDialog({ title: "Disconnect Cloudflare?", message: "VPSDeck will forget the stored Cloudflare API token. DNS changes must then be made in the Cloudflare dashboard.", confirmText: "Disconnect", danger: true });
       if (!ok) return;
       try { data = await api("/cloudflare", { method: "PUT", body: { clear_token: true } }); toast("Cloudflare disconnected."); paint(); } catch (ex) { toast(ex.message, "error"); }
+      return;
+    }
+    if (btn.matches("[data-cf-save-auto]")) {
+      setBusy(btn, true, "Saving…");
+      try {
+        data = await api("/cloudflare", { method: "PUT", body: { auto_dns: view.querySelector("#cf-auto-dns").checked, auto_dns_proxied: view.querySelector("#cf-auto-proxied").checked } });
+        toast(data.auto_dns ? "Automatic Cloudflare DNS enabled." : "Automatic Cloudflare DNS disabled.");
+        if (data.configured && data.zones?.length) await loadZone(); else paint();
+      } catch (ex) { setBusy(btn, false); toast(ex.message || "Could not save DNS automation.", "error"); }
       return;
     }
     if (btn.matches("[data-cf-add-record]")) {

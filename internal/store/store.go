@@ -195,6 +195,16 @@ func (s *Store) migrate() error {
 			last_used_at INTEGER NOT NULL DEFAULT 0,
 			expires_at INTEGER NOT NULL DEFAULT 0
 		)`,
+		`CREATE TABLE IF NOT EXISTS cloudflare_dns_records (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			site_id INTEGER NOT NULL,
+			zone_id TEXT NOT NULL,
+			record_id TEXT NOT NULL,
+			name TEXT NOT NULL,
+			type TEXT NOT NULL,
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL
+		)`,
 		`CREATE TABLE IF NOT EXISTS git_deploys (
 			site_id INTEGER PRIMARY KEY,
 			repo_url TEXT NOT NULL DEFAULT '',

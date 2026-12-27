@@ -153,7 +153,7 @@ Then open the panel URL and create the administrator account. Setup only works o
 | --- | --- |
 | `VPSDECK_DOMAIN` | Panel FQDN for Caddy HTTPS reverse proxy |
 | `VPSDECK_ACME_EMAIL` | ACME account email for that site |
-| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.25.0`); `latest` follows GitHub's newest release |
+| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.26.0`); `latest` follows GitHub's newest release |
 | `VPSDECK_BIN` | Install this local binary instead of downloading |
 | `VPSDECK_SKIP_DOCKER=1` | Skip Docker / Compose packages |
 | `VPSDECK_SKIP_PHP=1` | Skip PHP-FPM and common PHP extensions |
@@ -326,7 +326,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for request flow, schema and sy
 
 ## Limitations & roadmap
 
-VPSDeck 0.25.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
+VPSDeck 0.26.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
 
 - No 2FA, API tokens, multi-user roles/resellers, web terminal, cron editor or firewall/fail2ban rule editor.
 - The file manager is intentionally limited to `VPSDECK_WEB_ROOT` and static/PHP site roots; it does not browse the whole server filesystem, and there is no archive/zip extraction or folder download yet.
@@ -344,7 +344,7 @@ The feature set was cross-checked against [CloudPanel](https://www.cloudpanel.io
 
 ## Project status
 
-VPSDeck 0.25.0 was built and verified on Debian 13:
+VPSDeck 0.26.0 was built and verified on Debian 13:
 
 - `go test ./...` passes across `integrations`, `panel`, `store` and `system`; `go vet` and `gofmt` are clean.
 - The embedded UI was driven in headless Chromium across every page and flow with zero console or network errors, including file-manager create/edit/upload/conflict/rename/delete flows, light/dark themes and a 390×844 mobile viewport.
@@ -352,6 +352,14 @@ VPSDeck 0.25.0 was built and verified on Debian 13:
 - `scripts/install.sh` passed `bash -n` and its download/checksum URLs match the published release assets; it has not been executed end-to-end on a clean VPS from this environment. Run it on a fresh Debian/Ubuntu VPS (or a snapshot) first and report anything it misses.
 
 ## Changelog
+
+### 0.26.0
+
+- **Secrets encrypted at rest:** VPSDeck encrypts sensitive settings and remote-server tokens with AES-256-GCM before writing SQLite (`enc:v1:` values). Covers cloud provider tokens, Cloudflare token, off-site WebDAV/S3 passwords/keys/passphrase, notification JSON (SMTP password / Telegram token), remote server tokens and any setting whose key contains password/passphrase/secret/token. Existing plaintext rows are migrated automatically on startup.
+- **Key management:** master key is `VPSDECK_SECRET_KEY` (32-byte base64/hex, or a passphrase hashed with SHA-256) or an auto-generated 32-byte `<dataDir>/secret.key` with mode `0600`. Keep a backup of the key; secrets cannot be decrypted without it.
+- **Off-site backup browser and restore:** Backups → Off-site → **Browse off-site** lists remote backups (WebDAV PROPFIND / S3 ListObjectsV2), lets you download and decrypt any file, or restore directly. Restore downloads, decrypts `.enc` files with the saved passphrase, parses our backup filename (`panel-*`, `site-<domain>-*`, `db-<engine>-<db>-*`), creates a safety backup first, and restores sites/databases/panel snapshots. Download/restore actions are audited (`backup.offsite_download`, `backup.offsite_restore`).
+- **Panel snapshot restore:** Backups → Restore now works for panel snapshots. VPSDeck extracts and validates `vpsdeck.db` (SQLite integrity check, required tables, at least one user), creates an automatic safety panel snapshot, stages `restore-pending.db` in the data directory, then re-execs itself; on startup the staged DB is swapped in (previous DB kept as `vpsdeck.db.pre-restore`). New APIs: `GET /api/backups/offsite/files`, `GET /api/backups/offsite/download?key=…`, `POST /api/backups/offsite/restore`.
+- New tests for secret encryption/migration, staged panel restore across reopen, and WebDAV off-site list/download/decrypt/site-restore/panel-restore. Version 0.26.0.
 
 ### 0.25.0
 

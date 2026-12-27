@@ -1,9 +1,13 @@
 package panel
 
 import (
+	"archive/tar"
+	"compress/gzip"
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"log"
 	"net/http"
 	"os"
 	"path/filepath"
@@ -111,9 +115,169 @@ func (s *Server) handleRestoreBackup(w http.ResponseWriter, r *http.Request) {
 			"ok": true, "kind": "database", "target": b.Target, "safety_backup": safety,
 			"message": fmt.Sprintf("Restored database %s from %s. A safety dump of the previous state was saved as %s.", dbName, b.Filename, safety.Filename),
 		})
+	case "panel":
+		safety, restarting, err := s.stagePanelRestoreArchive(archive)
+		if err != nil {
+			s.audit(r, "backup.restore", "panel state", "failed", err.Error())
+			s.fail(w, http.StatusBadRequest, "Panel restore failed: "+err.Error())
+			return
+		}
+		msg := "Panel restore staged. Restart VPSDeck to apply it."
+		if restarting {
+			msg = "Panel restore staged; VPSDeck is restarting to apply the restored database."
+		}
+		s.audit(r, "backup.restore", "panel state", "success", "Staged panel snapshot from "+b.Filename+"; safety backup "+safety.Filename)
+		writeJSON(w, http.StatusOK, map[string]any{
+			"ok": true, "kind": "panel", "target": "panel state", "safety_backup": safety, "restarting": restarting,
+			"message": msg,
+		})
 	default:
-		s.fail(w, http.StatusBadRequest, "Only website and database backups can be restored from the panel. The panel snapshot is a manual restore while VPSDeck is stopped.")
+		s.fail(w, http.StatusBadRequest, "This backup kind cannot be restored.")
 	}
+}
+
+// extractPanelDBFromArchive pulls vpsdeck.db out of a panel snapshot archive
+// into a temp file inside the data directory and validates it.
+func (s *Server) extractPanelDBFromArchive(archivePath string) (string, error) {
+	f, err := os.Open(archivePath)
+	if err != nil {
+		return "", err
+	}
+	defer f.Close()
+	gz, err := gzip.NewReader(f)
+	if err != nil {
+		return "", fmt.Errorf("backup is not a valid tar.gz archive")
+	}
+	defer gz.Close()
+	tr := tar.NewReader(gz)
+	tmp, err := os.CreateTemp(s.cfg.DataDir, ".panel-restore-*.db")
+	if err != nil {
+		return "", err
+	}
+	tmpName := tmp.Name()
+	found := false
+	const maxDB = int64(2 << 30)
+	for {
+		hdr, err := tr.Next()
+		if err == io.EOF {
+			break
+		}
+		if err != nil {
+			tmp.Close()
+			os.Remove(tmpName)
+			return "", fmt.Errorf("invalid backup archive: %w", err)
+		}
+		if hdr.Typeflag != tar.TypeReg {
+			continue
+		}
+		if filepath.Base(hdr.Name) != "vpsdeck.db" {
+			continue
+		}
+		if hdr.Size <= 0 || hdr.Size > maxDB {
+			tmp.Close()
+			os.Remove(tmpName)
+			return "", fmt.Errorf("panel database in archive has an invalid size")
+		}
+		if _, err := io.Copy(tmp, io.LimitReader(tr, maxDB)); err != nil {
+			tmp.Close()
+			os.Remove(tmpName)
+			return "", err
+		}
+		found = true
+		break
+	}
+	if err := tmp.Close(); err != nil {
+		os.Remove(tmpName)
+		return "", err
+	}
+	if !found {
+		os.Remove(tmpName)
+		return "", fmt.Errorf("archive does not contain vpsdeck.db; is this a panel snapshot backup?")
+	}
+	if err := os.Chmod(tmpName, 0o600); err != nil {
+		os.Remove(tmpName)
+		return "", err
+	}
+	if err := store.ValidatePanelDB(tmpName); err != nil {
+		os.Remove(tmpName)
+		return "", fmt.Errorf("panel database validation failed: %w", err)
+	}
+	return tmpName, nil
+}
+
+// stagePanelRestoreArchive validates a panel snapshot, creates a safety backup
+// of the current panel, stages restore-pending.db for the next startup and (in
+// production) triggers a self re-exec so the restore is applied immediately.
+func (s *Server) stagePanelRestoreArchive(archivePath string) (store.Backup, bool, error) {
+	dbPath, err := s.extractPanelDBFromArchive(archivePath)
+	if err != nil {
+		return store.Backup{}, false, err
+	}
+	defer os.Remove(dbPath)
+	safety, err := s.createPanelBackup(true)
+	if err != nil {
+		return store.Backup{}, false, fmt.Errorf("could not create a safety snapshot; restore aborted: %w", err)
+	}
+	pending := filepath.Join(s.cfg.DataDir, store.PendingRestoreFilename)
+	tmpPending := pending + ".tmp"
+	if err := copyFile0600(dbPath, tmpPending); err != nil {
+		os.Remove(tmpPending)
+		return store.Backup{}, false, err
+	}
+	if err := os.Rename(tmpPending, pending); err != nil {
+		os.Remove(tmpPending)
+		return store.Backup{}, false, err
+	}
+	restarting := false
+	if !s.cfg.DryRun {
+		if err := s.schedulePanelRestart(); err != nil {
+			return safety, false, fmt.Errorf("restore staged, but automatic restart failed (%v); restart VPSDeck manually to apply it", err)
+		}
+		restarting = true
+	}
+	return safety, restarting, nil
+}
+
+func copyFile0600(src, dst string) error {
+	in, err := os.Open(src)
+	if err != nil {
+		return err
+	}
+	defer in.Close()
+	out, err := os.OpenFile(dst, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o600)
+	if err != nil {
+		return err
+	}
+	if _, err := io.Copy(out, in); err != nil {
+		out.Close()
+		return err
+	}
+	if err := out.Sync(); err != nil {
+		out.Close()
+		return err
+	}
+	return out.Close()
+}
+
+func (s *Server) schedulePanelRestart() error {
+	exe, err := s.selfUpdateExecutable()
+	if err != nil {
+		return err
+	}
+	reexec := s.reexec
+	if reexec == nil {
+		reexec = reexecSelf
+	}
+	delay := s.updateDelay
+	if delay <= 0 {
+		delay = 800 * time.Millisecond
+	}
+	time.AfterFunc(delay, func() {
+		if err := reexec(exe); err != nil {
+			log.Printf("panel restore: could not re-exec %s: %v", exe, err)
+		}
+	})
+	return nil
 }
 
 // restoreSiteBackup extracts a site archive to a temp directory beside the

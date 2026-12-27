@@ -44,7 +44,7 @@ function tableHTML() {
         <td><span class="mono">${esc(fmtBytes(b.size))}</span></td>
         <td><span class="muted nowrap">${esc(fmtDateTime(b.created_at))}</span></td>
         <td><div class="row-actions">
-          ${b.kind !== "panel" && b.status === "ready" ? `<button type="button" class="btn btn-sm" data-restore-backup="${b.id}" title="Restore this backup">${icon("refresh")}Restore</button>` : ""}
+          ${b.status === "ready" ? `<button type="button" class="btn btn-sm" data-restore-backup="${b.id}" title="Restore this backup">${icon("refresh")}Restore</button>` : ""}
           <button type="button" class="btn btn-sm" data-download-backup="${b.id}">${icon("download")}Download</button>
           <button type="button" class="btn btn-sm btn-icon btn-ghost" data-delete-backup="${b.id}" title="Delete backup" aria-label="Delete backup ${esc(b.filename)}" style="color:var(--red)">${icon("trash")}</button>
         </div></td>
@@ -121,6 +121,7 @@ function offsiteHTML() {
         <button type="button" class="btn btn-sm btn-primary" data-edit-offsite>${icon("upload")}Configure off-site</button>
         <button type="button" class="btn btn-sm" data-test-offsite ${o.configured ? "" : "disabled"}>${icon("send")}Test connection</button>
         <button type="button" class="btn btn-sm" data-sync-offsite ${o.configured ? "" : "disabled"}>${icon("upload")}Upload pending${o.pending ? ` (${o.pending})` : ""}</button>
+        <button type="button" class="btn btn-sm" data-browse-offsite ${o.configured ? "" : "disabled"}>${icon("folder")}Browse off-site</button>
         ${o.pending && o.configured ? `<span class="form-note">Scheduled and “Run now” backup sets also upload new backups automatically.</span>` : ""}
       </div>
     </div>
@@ -407,15 +408,83 @@ async function openBackupModal() {
   });
 }
 
+async function openOffsiteBrowser() {
+  let files = [];
+  const body = `<div class="row wrap" style="gap:8px;margin-bottom:10px"><button type="button" class="btn btn-sm" data-offsite-files-refresh>${icon("refresh")}Refresh list</button><span class="form-note">Remote backups are downloaded and decrypted with the saved passphrase. Restoring creates a safety backup first.</span></div><div id="offsite-files"><p class="form-note">Loading remote backup list…</p></div>`;
+  const m = openModal({
+    title: "Off-site backups",
+    sub: offsite?.prefix ? `Prefix ${offsite.prefix}${offsite.encrypt ? " · encrypted" : ""}` : "Remote backup browser",
+    size: "wide",
+    body,
+    footer: `<button type="button" class="btn" data-cancel>Close</button>`,
+  });
+  const root = m.bodyEl.querySelector("#offsite-files");
+  m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
+  const load = async () => {
+    root.innerHTML = `<p class="form-note">Loading remote backup list…</p>`;
+    try {
+      const d = await api("/backups/offsite/files");
+      files = d.files || [];
+      if (!files.length) { root.innerHTML = `<p class="form-note">No backups found at the off-site destination.</p>`; return; }
+      root.innerHTML = `<div class="table-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="data">
+        <thead><tr><th>Backup file</th><th>Size</th><th>Modified</th><th class="right">Actions</th></tr></thead>
+        <tbody>${files.map((f) => `<tr>
+          <td><span class="cell-title mono" style="font-size:12px">${esc(f.name)}</span>${f.name.endsWith(".enc") ? `<span class="badge badge-blue" style="margin-left:6px">encrypted</span>` : ""}</td>
+          <td><span class="mono muted">${f.size ? esc(fmtBytes(f.size)) : "—"}</span></td>
+          <td><span class="muted nowrap">${esc(f.modified || "—")}</span></td>
+          <td><div class="row-actions">
+            <button type="button" class="btn btn-sm" data-offsite-restore="${esc(f.key)}">${icon("refresh")}Restore</button>
+            <a class="btn btn-sm" href="/api/backups/offsite/download?key=${encodeURIComponent(f.key)}" download>${icon("download")}Download</a>
+          </div></td>
+        </tr>`).join("")}</tbody></table></div>`;
+    } catch (e) {
+      root.innerHTML = `<div class="form-error">${esc(e.message || "Could not list off-site backups.")}</div>`;
+    }
+  };
+  m.bodyEl.addEventListener("click", async (e) => {
+    const btn = e.target.closest("button");
+    if (!btn) return;
+    if (btn.matches("[data-offsite-files-refresh]")) { load(); return; }
+    if (btn.matches("[data-offsite-restore]")) {
+      const key = btn.dataset.offsiteRestore;
+      const ok = await confirmDialog({
+        title: "Restore off-site backup?",
+        message: `Download, decrypt and restore <code>${esc(key)}</code>? VPSDeck creates a safety backup first. If this is a panel snapshot, the panel will restart to apply it.`,
+        confirmText: "Restore backup",
+        danger: true,
+      });
+      if (!ok) return;
+      setBusy(btn, true, "Restoring…");
+      try {
+        const res = await api("/backups/offsite/restore", { method: "POST", body: { key, confirm: true } });
+        toast(res.message || "Off-site backup restored.", "success");
+        m.close();
+        if (res.restarting) {
+          toast("VPSDeck is restarting to apply the restored database…", "warn");
+          setTimeout(() => location.reload(), 3500);
+        } else {
+          await reload();
+        }
+      } catch (err) { setBusy(btn, false); toast(err.message || "Off-site restore failed.", "error"); }
+    }
+  });
+  load();
+}
+
 async function restoreBackup(b, btn) {
   const meta = KIND_META[b.kind] || { label: b.kind };
-  const what = b.kind === "site"
-    ? `the website files for <strong>${esc(b.target)}</strong>`
-    : `the <strong>${esc(b.target)}</strong> database`;
+  const isPanel = b.kind === "panel";
+  const what = isPanel
+    ? "the <strong>panel database</strong> (users, settings, sites, backups metadata)"
+    : b.kind === "site"
+      ? `the website files for <strong>${esc(b.target)}</strong>`
+      : `the <strong>${esc(b.target)}</strong> database`;
   const ok = await confirmDialog({
     title: `Restore ${meta.label.toLowerCase()} backup?`,
-    message: `Restore ${what} from <code>${esc(b.filename)}</code>? Current data will be replaced. VPSDeck creates an automatic safety backup first so you can go back if needed.`,
-    confirmText: "Restore backup",
+    message: isPanel
+      ? `Restore ${what} from <code>${esc(b.filename)}</code>? VPSDeck saves a safety snapshot, stages the restore and restarts itself; the panel will be briefly unavailable.`
+      : `Restore ${what} from <code>${esc(b.filename)}</code>? Current data will be replaced. VPSDeck creates an automatic safety backup first so you can go back if needed.`,
+    confirmText: isPanel ? "Restore panel snapshot" : "Restore backup",
     danger: true,
   });
   if (!ok) return;
@@ -423,7 +492,13 @@ async function restoreBackup(b, btn) {
   try {
     const res = await api(`/backups/${b.id}/restore`, { method: "POST", body: { confirm: true } });
     toast(res.message || "Backup restored.", "success");
-    await reload();
+    if (isPanel && res.restarting) {
+      toast("VPSDeck is restarting to apply the restored database…", "warn");
+      setTimeout(() => location.reload(), 3500);
+    } else {
+      await reload();
+      if (isPanel) toast("Panel snapshot staged. Restart VPSDeck to apply it.", "warn");
+    }
   } catch (e) {
     setBusy(btn, false);
     toast(e.message || "Restore failed.", "error");
@@ -484,6 +559,7 @@ export async function render(view, query) {
     if (btn.matches("[data-edit-offsite]")) { openOffsiteModal(); return; }
     if (btn.matches("[data-test-offsite]")) { await testOffsite(btn); return; }
     if (btn.matches("[data-sync-offsite]")) { await syncOffsite(btn); return; }
+    if (btn.matches("[data-browse-offsite]")) { openOffsiteBrowser(); return; }
     const find = (id) => (data.items || []).find((b) => String(b.id) === String(id));
     if (btn.matches("[data-download-backup]")) { const b = find(btn.dataset.downloadBackup); if (b) await downloadBackup(b, btn); return; }
     if (btn.matches("[data-restore-backup]")) { const b = find(btn.dataset.restoreBackup); if (b) await restoreBackup(b, btn); return; }

@@ -1,6 +1,9 @@
 package store
 
-import "database/sql"
+import (
+	"database/sql"
+	"fmt"
+)
 
 func (s *Store) GetGitDeploy(siteID int64) (GitDeploy, error) {
 	x := GitDeploy{SiteID: siteID, Branch: "main"}
@@ -34,9 +37,16 @@ func (s *Store) ListRemoteServers() ([]RemoteServer, error) {
 	out := []RemoteServer{}
 	for rows.Next() {
 		var r RemoteServer
-		if err := rows.Scan(&r.ID, &r.Name, &r.URL, &r.Token, &r.CreatedAt, &r.LastCheckedAt, &r.LastStatus, &r.LastVersion, &r.LastDetail, &r.LastMetrics); err != nil {
+		var rawToken, rawMetrics string
+		if err := rows.Scan(&r.ID, &r.Name, &r.URL, &rawToken, &r.CreatedAt, &r.LastCheckedAt, &r.LastStatus, &r.LastVersion, &r.LastDetail, &rawMetrics); err != nil {
 			return nil, err
 		}
+		tok, err := s.openSecret(rawToken)
+		if err != nil {
+			return nil, fmt.Errorf("decrypt remote server token: %w", err)
+		}
+		r.Token = tok
+		r.LastMetrics = rawMetrics
 		r.HasToken = r.Token != ""
 		out = append(out, r)
 	}
@@ -45,15 +55,28 @@ func (s *Store) ListRemoteServers() ([]RemoteServer, error) {
 
 func (s *Store) RemoteServerByID(id int64) (RemoteServer, error) {
 	var r RemoteServer
+	var rawToken string
 	err := s.db.QueryRow(`SELECT id,name,url,token,created_at,last_checked_at,last_status,last_version,last_detail,last_metrics FROM remote_servers WHERE id = ?`, id).
-		Scan(&r.ID, &r.Name, &r.URL, &r.Token, &r.CreatedAt, &r.LastCheckedAt, &r.LastStatus, &r.LastVersion, &r.LastDetail, &r.LastMetrics)
+		Scan(&r.ID, &r.Name, &r.URL, &rawToken, &r.CreatedAt, &r.LastCheckedAt, &r.LastStatus, &r.LastVersion, &r.LastDetail, &r.LastMetrics)
+	if err != nil {
+		return r, err
+	}
+	tok, err := s.openSecret(rawToken)
+	if err != nil {
+		return r, fmt.Errorf("decrypt remote server token: %w", err)
+	}
+	r.Token = tok
 	r.HasToken = r.Token != ""
-	return r, err
+	return r, nil
 }
 
 func (s *Store) CreateRemoteServer(r RemoteServer) (RemoteServer, error) {
 	r.CreatedAt = now()
-	res, err := s.db.Exec(`INSERT INTO remote_servers(name,url,token,created_at) VALUES(?,?,?,?)`, r.Name, r.URL, r.Token, r.CreatedAt)
+	rawToken, err := s.sealSecret(r.Token)
+	if err != nil {
+		return RemoteServer{}, err
+	}
+	res, err := s.db.Exec(`INSERT INTO remote_servers(name,url,token,created_at) VALUES(?,?,?,?)`, r.Name, r.URL, rawToken, r.CreatedAt)
 	if err != nil {
 		return RemoteServer{}, err
 	}
@@ -63,7 +86,11 @@ func (s *Store) CreateRemoteServer(r RemoteServer) (RemoteServer, error) {
 }
 
 func (s *Store) UpdateRemoteServer(r RemoteServer) error {
-	_, err := s.db.Exec(`UPDATE remote_servers SET name=?, url=?, token=? WHERE id=?`, r.Name, r.URL, r.Token, r.ID)
+	rawToken, err := s.sealSecret(r.Token)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`UPDATE remote_servers SET name=?, url=?, token=? WHERE id=?`, r.Name, r.URL, rawToken, r.ID)
 	return err
 }
 

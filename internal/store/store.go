@@ -15,13 +15,21 @@ import (
 
 // Store wraps the panel's embedded SQLite database.
 type Store struct {
-	db *sql.DB
+	db        *sql.DB
+	secretKey []byte
 }
 
 // Open creates the data directory, opens the database and applies the schema.
 func Open(dataDir string) (*Store, error) {
 	if err := os.MkdirAll(dataDir, 0o700); err != nil {
 		return nil, fmt.Errorf("create data dir: %w", err)
+	}
+	if err := applyPendingPanelRestore(dataDir); err != nil {
+		return nil, err
+	}
+	secretKey, err := loadOrCreateSecretKey(dataDir)
+	if err != nil {
+		return nil, fmt.Errorf("load secret key: %w", err)
 	}
 	dbPath := filepath.Join(dataDir, "vpsdeck.db")
 	q := url.Values{}
@@ -34,8 +42,12 @@ func Open(dataDir string) (*Store, error) {
 		return nil, fmt.Errorf("open database: %w", err)
 	}
 	db.SetMaxOpenConns(1)
-	s := &Store{db: db}
+	s := &Store{db: db, secretKey: secretKey}
 	if err := s.migrate(); err != nil {
+		db.Close()
+		return nil, err
+	}
+	if err := s.migrateSecrets(); err != nil {
 		db.Close()
 		return nil, err
 	}
@@ -407,10 +419,23 @@ func (s *Store) GetSetting(key string) (string, error) {
 	if errors.Is(err, sql.ErrNoRows) {
 		return "", nil
 	}
-	return v, err
+	if err != nil {
+		return "", err
+	}
+	if strings.HasPrefix(v, secretPrefix) || secretSettingKey(key) {
+		return s.openSecret(v)
+	}
+	return v, nil
 }
 
 func (s *Store) SetSetting(key, value string) error {
+	if secretSettingKey(key) && value != "" && !strings.HasPrefix(value, secretPrefix) {
+		sealed, err := s.sealSecret(value)
+		if err != nil {
+			return err
+		}
+		value = sealed
+	}
 	_, err := s.db.Exec(`INSERT INTO settings(key,value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value`, key, value)
 	return err
 }

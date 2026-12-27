@@ -21,7 +21,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 
 ## Feature matrix
 
-| Capability | Common in panels | VPSDeck 0.25.0 |
+| Capability | Common in panels | VPSDeck 0.26.0 |
 | --- | --- | --- |
 | Static, PHP and reverse-proxy websites | Yes | Yes — Caddy blocks with validation and rollback |
 | Automatic HTTPS / custom certificates | Yes | Yes — Let's Encrypt via Caddy, internal, custom files, or HTTP only |
@@ -29,7 +29,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | DNS records and zone export | Yes | Yes — A, AAAA, CNAME, MX, TXT, NS, SRV, CAA; BIND zone render, check, reload, export |
 | Domain renewal tracking | Sometimes | Yes — registrar, expiry, nameservers, notes; expiring-soon indicators |
 | Local DNS publishing | Yes (Hestia/Virtualmin) | Yes — BIND 9 with `named-checkzone` validation and atomically restored failures |
-| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.25.0 — zone export and copy-ready records provided instead |
+| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.26.0 — zone export and copy-ready records provided instead |
 | Docker containers (run, start/stop, logs, inspect) | Yes | Yes — with CPU/memory stats and masked secret env vars |
 | Docker Compose stacks | Yes (Coolify/1Panel) | Yes — managed stacks with validated deploy, edit/redeploy, restart, down and remove |
 | Images, volumes, networks | Yes | Yes — list, pull/create, remove |
@@ -39,7 +39,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | Mail domains, mailboxes, quotas, aliases | Yes | Yes — Docker Mailserver `setup` CLI integration |
 | DKIM / SPF / DMARC / MX helpers | Yes | Yes — per-domain DNS checklist, copy buttons, Rspamd DKIM generation, add-to-zone |
 | Webmail | Yes (Roundcube) | Yes — one-click Roundcube 1.7 (latest security release) with persistent SQLite/config, preconfigured IMAP/SMTP over TLS; log in with your mailbox credentials |
-| Backups | Yes (local + remote) | Local archives and dumps with download, scheduled automatic backups (daily/weekly, scopes, 1–365 day retention, run now), one-click restore for websites and databases with safety backups, off-site upload to WebDAV or S3-compatible storage with optional AES-256-GCM encryption |
+| Backups | Yes (local + remote) | Local archives and dumps with download, scheduled automatic backups (daily/weekly, scopes, 1–365 day retention, run now), one-click restore for websites, databases and panel snapshots with safety backups, off-site upload + browse/download/decrypt/restore to WebDAV or S3-compatible storage with optional AES-256-GCM encryption |
 | Firewall / brute-force UI | Yes | Read-only posture checks; service control via systemd; UFW/fail2ban automation is roadmap |
 | File manager | Yes | Yes — browse website roots, upload (64 MB multipart, 2 GB resumable chunked uploads, folder upload, clipboard paste, queue with progress/retry/cancel), upload from URL (256 MB, SSRF-protected), one-click archive extraction, edit text in the browser, folders, rename, download, recursive delete; path/symlink confined |
 | Web terminal | Yes | Not yet |

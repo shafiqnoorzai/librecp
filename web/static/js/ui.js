@@ -452,6 +452,8 @@ const ACTION_LABELS = {
   "backup.schedule": "Automatic backup",
   "backup.restore": "Restored backup",
   "backup.offsite": "Off-site backup",
+  "backup.offsite_download": "Downloaded off-site backup",
+  "backup.offsite_restore": "Restored off-site backup",
   "security.firewall": "Firewall",
   "security.ssh": "SSH hardening",
   "security.fail2ban": "Fail2ban",

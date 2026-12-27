@@ -284,6 +284,9 @@ func (s *Server) routes() {
 	m.Handle("PUT /api/backups/offsite", s.auth(http.HandlerFunc(s.handleUpdateOffsiteBackups)))
 	m.Handle("POST /api/backups/offsite/test", s.auth(http.HandlerFunc(s.handleTestOffsiteBackups)))
 	m.Handle("POST /api/backups/offsite/run", s.auth(http.HandlerFunc(s.handleRunOffsiteBackups)))
+	m.Handle("GET /api/backups/offsite/files", s.auth(http.HandlerFunc(s.handleOffsiteListFiles)))
+	m.Handle("GET /api/backups/offsite/download", s.auth(http.HandlerFunc(s.handleOffsiteDownloadFile)))
+	m.Handle("POST /api/backups/offsite/restore", s.auth(http.HandlerFunc(s.handleOffsiteRestoreFile)))
 
 	m.Handle("GET /api/notifications", s.auth(http.HandlerFunc(s.handleGetNotifications)))
 	m.Handle("PUT /api/notifications", s.auth(http.HandlerFunc(s.handleUpdateNotifications)))

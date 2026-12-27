@@ -160,6 +160,13 @@ flowchart LR
 
 - **Create/delete (0.25.0):** `CloudAPI.Options` loads regions/sizes/images/SSH keys per provider; `CloudAPI.CreateServer` validates the name and IDs and maps to each provider's create API; `CloudAPI.DeleteServer` destroys by ID. Panel handlers `handleCloudProviderOptions`, `handleCloudCreateServer`, `handleCloudDeleteServer` expose the options/create/delete endpoints and audit actions. Frontend `providers.js` adds Create server modal dropdowns and typed-confirmation Delete buttons; tests `TestCloudProviderOptionsCreateDelete`, `TestCloudProviderCreateDeleteAPI`.
 
+### Secrets and restore internals
+
+- `internal/store/secrets.go`: key loading (`VPSDECK_SECRET_KEY` or `<dataDir>/secret.key` 0600), AES-256-GCM `sealSecret`/`openSecret` (`enc:v1:` prefix), sensitive-key matching (password/passphrase/secret/token + `notifications` JSON), legacy settings and remote-server token migration at `Open`. Store `GetSetting`/`SetSetting` and remote-server methods encrypt/decrypt transparently.
+- `internal/store/panel_restore.go`: `ValidatePanelDB` (SQLite header, `PRAGMA integrity_check`, users/sessions/settings tables, ≥1 user) and `applyPendingPanelRestore` called at `Open` before opening the DB (copies current DB to `vpsdeck.db.pre-restore`, removes stale WAL/SHM, renames `restore-pending.db` into place).
+- `panel/restore.go`: panel snapshot extraction from tar.gz (limits, avoids devices/symlinks), staging + self re-exec; `panel/offsite_restore.go`: remote file list, streaming download/decryption, filename parsing (`panel-*`, `site-<domain>-<ts>.tar.gz`, `db-<engine>-<db>-<ts>.sql`) and restore dispatch with safety backups.
+- `integrations/remote_backup_list.go`: WebDAV PROPFIND list + GET download, S3 ListObjectsV2 + GET with SigV4, `.enc` decryption. Tests: `store/secrets_test.go`, `panel/restore_panel_test.go`, `panel/offsite_restore_test.go`.
+
 ### Cloud providers
 
 - `internal/integrations/cloud_providers.go` defines normalized `CloudServer`/`CloudAPI` clients for Hetzner, DigitalOcean, Vultr and Linode (list + start/stop/reboot with per-provider endpoints and error message parsing). `panel/cloud_providers.go` stores tokens in `cloud_provider_token_<id>` settings, validates tokens via `ListServers` before saving, lists providers concurrently, and exposes `GET /api/cloud-providers`, `PUT /api/cloud-providers/{provider}`, `POST /api/cloud-providers/{provider}/servers/{id}/action`. UI `pages/providers.js`. Tests cover each provider's parsing/action paths and the panel API (token redaction, validation, actions, disconnect, audit).

@@ -64,8 +64,8 @@ func TestCloudflareSyncExistingSites(t *testing.T) {
 	t.Setenv("VPSDECK_PUBLIC_IPS", "203.0.113.30,2001:db8::30")
 	srv, c, cfg := newFileTestServer(t)
 	// Not connected -> 400.
-	c.expect("POST", "/api/cloudflare/sync-sites", map[string]any{}, 400)
-	// Create existing sites directly (bypassing create hook, like sites created before automation).
+	c.expect("POST", "/api/cloudflare/sync-sites", map[string]any{"preview": true}, 400)
+	// Existing sites created directly (like sites created before automation).
 	s1, err := srv.store.CreateSite(store.Site{Name: "Existing", Domain: "existing.example.com", Type: "static", RootPath: filepath.Join(cfg.WebRoot, "existing.example.com"), TLSMode: "auto", Status: "active"})
 	if err != nil {
 		t.Fatal(err)
@@ -73,12 +73,55 @@ func TestCloudflareSyncExistingSites(t *testing.T) {
 	if _, err := srv.store.CreateSite(store.Site{Name: "Other", Domain: "other.example.org", Type: "static", RootPath: filepath.Join(cfg.WebRoot, "other.example.org"), TLSMode: "auto", Status: "active"}); err != nil {
 		t.Fatal(err)
 	}
+	// Site with pre-existing manual records that VPSDeck must never delete.
+	manualRoot := filepath.Join(cfg.WebRoot, "manual.example.com")
+	manual, err := srv.store.CreateSite(store.Site{Name: "Manual", Domain: "manual.example.com", Type: "static", RootPath: manualRoot, TLSMode: "auto", Status: "active"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	mu.Lock()
+	records["manualA"] = cfMockRecord{ID: "manualA", Type: "A", Name: "manual.example.com", Content: "198.51.100.9", TTL: 1}
+	mu.Unlock()
 	c.expect("PUT", "/api/cloudflare", map[string]any{"token": "cf-token"}, 200)
 	// Disable automatic DNS; explicit sync must still work.
 	c.expect("PUT", "/api/cloudflare", map[string]any{"auto_dns": false}, 200)
-	res := c.expect("POST", "/api/cloudflare/sync-sites", map[string]any{}, 200)
-	if res["ok"] != true || res["checked"].(float64) != 2 || res["synced_sites"].(float64) != 1 || res["records"].(float64) != 3 || res["failed"].(float64) != 0 {
-		t.Fatalf("sync response wrong: %v", res)
+
+	// Applying without preview/confirm is refused.
+	c.expect("POST", "/api/cloudflare/sync-sites", map[string]any{}, 400)
+	c.expect("POST", "/api/cloudflare/sync-sites", map[string]any{"confirm": false}, 400)
+
+	// Preview shows a diff (2 creates for existing, 1 update + 2 creates for manual) without mutating Cloudflare.
+	prev := c.expect("POST", "/api/cloudflare/sync-sites", map[string]any{"preview": true}, 200)
+	if prev["preview"] != true || prev["checked"].(float64) != 3 {
+		t.Fatalf("preview response wrong: %v", prev)
+	}
+	changes := arr(prev["changes"])
+	if len(changes) != 6 {
+		t.Fatalf("expected 6 planned changes, got %d: %v", len(changes), changes)
+	}
+	var sawUpdate bool
+	for _, ch := range changes {
+		op := m(ch)
+		if op["action"] == "update" && op["type"] == "A" && op["name"] == "manual.example.com" {
+			if op["old_content"] != "198.51.100.9" || op["content"] != "203.0.113.30" {
+				t.Errorf("preview update diff wrong: %v", op)
+			}
+			sawUpdate = true
+		}
+	}
+	if !sawUpdate {
+		t.Errorf("preview missing manual A update: %v", changes)
+	}
+	mu.Lock()
+	if len(records) != 1 {
+		t.Errorf("preview mutated Cloudflare records: %+v", records)
+	}
+	mu.Unlock()
+
+	// Apply confirmed changes.
+	res := c.expect("POST", "/api/cloudflare/sync-sites", map[string]any{"confirm": true}, 200)
+	if res["ok"] != true || res["checked"].(float64) != 3 || res["synced_sites"].(float64) != 2 || res["created"].(float64) != 5 || res["updated"].(float64) != 1 || res["deleted"].(float64) != 0 || res["failed"].(float64) != 0 {
+		t.Fatalf("apply response wrong: %v", res)
 	}
 	mu.Lock()
 	byName := map[string]cfMockRecord{}
@@ -89,23 +132,48 @@ func TestCloudflareSyncExistingSites(t *testing.T) {
 	if byName["A existing.example.com"].Content != "203.0.113.30" || byName["AAAA existing.example.com"].Content != "2001:db8::30" || byName["CNAME www.existing.example.com"].Content != "existing.example.com" {
 		t.Errorf("synced records wrong: %+v", byName)
 	}
-	if len(byName) != 3 {
-		t.Errorf("unexpected records for non-zone site or duplicates: %+v", byName)
+	if len(byName) != 6 { // 3 existing + 3 manual (A updated in place + AAAA + www)
+		t.Errorf("unexpected records: %+v", byName)
+	}
+	if byName["A manual.example.com"].ID != "manualA" || byName["A manual.example.com"].Content != "203.0.113.30" {
+		t.Errorf("manual A should be updated in place, not recreated: %+v", byName["A manual.example.com"])
 	}
 	links, _ := srv.store.ListCloudflareDNSRecords(s1.ID)
 	if len(links) != 3 {
-		t.Errorf("expected 3 links for sync, got %+v", links)
+		t.Errorf("expected 3 owned links for existing site, got %+v", links)
 	}
-	// Second sync updates in place, no duplicates.
-	res2 := c.expect("POST", "/api/cloudflare/sync-sites", map[string]any{}, 200)
-	if res2["ok"] != true || res2["records"].(float64) != 3 {
-		t.Errorf("second sync response wrong: %v", res2)
+	// Preview again: everything in sync, no changes.
+	prev2 := c.expect("POST", "/api/cloudflare/sync-sites", map[string]any{"preview": true}, 200)
+	if len(arr(prev2["changes"])) != 0 {
+		t.Errorf("expected no changes after sync: %v", prev2)
+	}
+	res2 := c.expect("POST", "/api/cloudflare/sync-sites", map[string]any{"confirm": true}, 200)
+	if res2["created"].(float64) != 0 || res2["updated"].(float64) != 0 || res2["deleted"].(float64) != 0 {
+		t.Errorf("second apply should be a no-op: %v", res2)
 	}
 	mu.Lock()
-	if len(records) != 3 {
-		t.Errorf("second sync created duplicates: %+v", records)
+	if len(records) != 6 {
+		t.Errorf("second apply created duplicates: %+v", records)
 	}
 	mu.Unlock()
+
+	// Delete manual site: only VPSDeck-created AAAA/www are removed; manual A stays.
+	c.expect("DELETE", fmt.Sprintf("/api/sites/%d", manual.ID), nil, 200)
+	mu.Lock()
+	stillA := false
+	for _, rec := range records {
+		if rec.Type == "A" && rec.Name == "manual.example.com" {
+			stillA = true
+		}
+		if strings.HasSuffix(rec.Name, "manual.example.com") && rec.Type != "A" {
+			t.Errorf("VPSDeck-created record not deleted: %+v", rec)
+		}
+	}
+	mu.Unlock()
+	if !stillA {
+		t.Error("pre-existing manual A record was deleted by site cleanup")
+	}
+
 	act := c.expect("GET", "/api/activity?q=cloudflare.dns_sync", nil, 200)
 	if len(arr(act["items"])) < 2 {
 		t.Errorf("expected cloudflare.dns_sync audit entries: %v", act["items"])

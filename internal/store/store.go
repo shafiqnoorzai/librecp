@@ -202,6 +202,7 @@ func (s *Store) migrate() error {
 			record_id TEXT NOT NULL,
 			name TEXT NOT NULL,
 			type TEXT NOT NULL,
+			created_by_vpsdeck INTEGER NOT NULL DEFAULT 0,
 			created_at INTEGER NOT NULL,
 			updated_at INTEGER NOT NULL
 		)`,
@@ -307,6 +308,10 @@ func (s *Store) migrate() error {
 	}
 	if err := s.ensureColumn("api_tokens", "scopes", "TEXT NOT NULL DEFAULT ''"); err != nil {
 		return fmt.Errorf("migrate api_tokens.scopes: %w", err)
+	}
+	// Legacy DNS links default to unowned (0) so existing records are never deleted.
+	if err := s.ensureColumn("cloudflare_dns_records", "created_by_vpsdeck", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return fmt.Errorf("migrate cloudflare_dns_records.created_by_vpsdeck: %w", err)
 	}
 	// Legacy tokens created before scopes existed keep access to all feature scopes.
 	if _, err := s.db.Exec(`UPDATE api_tokens SET scopes = 'read,sites,backups,cloud' WHERE scopes = ''`); err != nil {

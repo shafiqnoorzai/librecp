@@ -146,14 +146,15 @@ type APIToken struct {
 
 // CloudflareDNSRecord links a VPSDeck website to a DNS record managed in Cloudflare.
 type CloudflareDNSRecord struct {
-	ID        int64  `json:"id"`
-	SiteID    int64  `json:"site_id"`
-	ZoneID    string `json:"zone_id"`
-	RecordID  string `json:"record_id"`
-	Name      string `json:"name"`
-	Type      string `json:"type"`
-	CreatedAt int64  `json:"created_at"`
-	UpdatedAt int64  `json:"updated_at"`
+	ID               int64  `json:"id"`
+	SiteID           int64  `json:"site_id"`
+	ZoneID           string `json:"zone_id"`
+	RecordID         string `json:"record_id"`
+	Name             string `json:"name"`
+	Type             string `json:"type"`
+	CreatedByVPSDeck bool   `json:"created_by_vpsdeck"`
+	CreatedAt        int64  `json:"created_at"`
+	UpdatedAt        int64  `json:"updated_at"`
 }
 
 // GitDeploy stores per-website Git deployment configuration and last result.

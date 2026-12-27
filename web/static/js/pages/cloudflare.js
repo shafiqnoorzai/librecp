@@ -168,23 +168,78 @@ export async function render(view) {
     if (!btn) return;
     if (btn.matches("[data-cf-sync-sites]")) {
       if (!data.configured) { toast("Connect Cloudflare first.", "warn"); return; }
-      const ok = await confirmDialog({
-        title: "Sync existing websites to Cloudflare DNS?",
-        message: "VPSDeck will check every existing website and create/update its <strong>A, AAAA and www CNAME</strong> records in the matching Cloudflare zone. Existing matching records are updated in place; previously managed records for changed domains are cleaned up. Runs even if automatic DNS is toggled off.",
-        confirmText: "Sync existing sites",
-      });
-      if (!ok) return;
-      setBusy(btn, true, "Syncing…");
+      setBusy(btn, true, "Building diff…");
+      let plan;
       try {
-        const res = await api("/cloudflare/sync-sites", { method: "POST", body: {} });
-        toast(res.message || "Existing sites synced.", res.failed ? "warn" : "success");
-        if (res.errors && res.errors.length) toast("DNS sync errors: " + res.errors.slice(0, 3).join("; "), "error");
-        data = await api("/cloudflare");
-        if (data.configured && !data.error && data.zones?.length) await loadZone(); else paint();
-      } catch (ex) {
+        plan = await api("/cloudflare/sync-sites", { method: "POST", body: { preview: true } });
         setBusy(btn, false);
-        toast(ex.message || "Could not sync existing sites.", "error");
+      } catch (ex) { setBusy(btn, false); toast(ex.message || "Could not preview Cloudflare DNS changes.", "error"); return; }
+      const changes = plan.changes || [];
+      if (!changes.length) {
+        toast(`Everything is in sync — no Cloudflare changes needed.${plan.kept_unmanaged ? ` Kept ${plan.kept_unmanaged} pre-existing record(s) not created by VPSDeck.` : ""}`);
+        return;
       }
+      const sum = plan.summary || {};
+      const opLabel = { create: ["Create", "badge-green"], update: ["Update", "badge-amber"], delete: ["Delete", "badge-red"] };
+      const table = `<div class="table-wrap" style="border:1px solid var(--line);border-radius:10px"><table class="data">
+        <thead><tr><th>Website</th><th>Action</th><th>Record</th><th>Name</th><th>Change</th></tr></thead>
+        <tbody>${changes.map((c) => {
+          const [label, cls] = opLabel[c.action] || [c.action, "badge-mono"];
+          let change;
+          if (c.action === "create") change = `<code class="mono">${esc(c.content || "")}</code>${c.proxied ? ` <span class="badge badge-amber">Proxied</span>` : ` <span class="badge badge-mono">DNS only</span>`}`;
+          else if (c.action === "update") {
+            const parts = [];
+            if ((c.old_content || "") !== (c.content || "")) parts.push(`<code class="mono">${esc(c.old_content || "—")}</code> → <code class="mono">${esc(c.content || "")}</code>`);
+            if (Boolean(c.old_proxied) !== Boolean(c.proxied)) parts.push(`proxy ${c.old_proxied ? "on" : "off"} → ${c.proxied ? "on" : "off"}`);
+            change = parts.length ? parts.join(" · ") : `<code class="mono">${esc(c.content || "")}</code>`;
+          } else {
+            change = `<span class="muted">Delete VPSDeck-created record ${esc(c.record_id || "")}</span>`;
+          }
+          return `<tr>
+            <td><span class="cell-title">${esc(c.domain || "")}</span><div class="cell-sub mono">${esc(c.zone_name || c.zone_id || "")}</div></td>
+            <td><span class="badge ${cls}">${label}</span></td>
+            <td><span class="badge badge-teal">${esc(c.type || "")}</span></td>
+            <td><code class="mono" style="font-size:11.5px;white-space:normal;word-break:break-word">${esc(c.name || "")}</code></td>
+            <td><div style="font-size:12px;white-space:normal;word-break:break-word">${change}</div></td>
+          </tr>`;
+        }).join("")}</tbody></table></div>`;
+      const modalBody = `<div class="form-error" id="cf-sync-error" role="alert"></div>
+        <div class="row wrap" style="gap:8px;align-items:center;margin-bottom:12px">
+          <span class="badge badge-green">Create ${esc(String(sum.create || 0))}</span>
+          <span class="badge badge-amber">Update ${esc(String(sum.update || 0))}</span>
+          <span class="badge badge-red">Delete ${esc(String(sum.delete || 0))}</span>
+          ${plan.kept_unmanaged ? `<span class="badge badge-mono">Kept ${esc(String(plan.kept_unmanaged))} unmanaged</span>` : ""}
+          <span class="form-note">Checked ${esc(String(plan.checked || 0))} website(s).</span>
+        </div>
+        <div class="notice" style="margin-bottom:12px">${icon("info")}<div>Pre-existing A/AAAA/www records that were <strong>not created by VPSDeck</strong> are never deleted — they may be updated in place but are left untouched on cleanup. Only records VPSDeck created are deleted.</div></div>
+        ${table}
+        ${(plan.errors && plan.errors.length) ? `<div class="form-error" style="margin-top:10px">Preview warnings: ${esc(plan.errors.slice(0, 3).join("; "))}</div>` : ""}
+        <p class="form-note" style="margin-top:10px">Nothing has been changed yet. Review the diff, then apply.</p>`;
+      const m = openModal({
+        title: "Cloudflare DNS sync — confirmation",
+        sub: `Review ${changes.length} planned change(s) before applying to Cloudflare`,
+        size: "wide",
+        body: modalBody,
+        footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="cf-apply-sync">${icon("save")}Apply ${changes.length} change${changes.length === 1 ? "" : "s"}</button>`,
+      });
+      const errBox = m.bodyEl.querySelector("#cf-sync-error");
+      const applyBtn = m.footerEl.querySelector("#cf-apply-sync");
+      m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
+      applyBtn.addEventListener("click", async () => {
+        hideFormError(errBox);
+        setBusy(applyBtn, true, "Applying…");
+        try {
+          const res = await api("/cloudflare/sync-sites", { method: "POST", body: { confirm: true } });
+          m.close();
+          toast(res.message || "Cloudflare DNS sync applied.", res.failed ? "warn" : "success");
+          if (res.errors && res.errors.length) toast("DNS sync errors: " + res.errors.slice(0, 3).join("; "), "error");
+          data = await api("/cloudflare");
+          if (data.configured && !data.error && data.zones?.length) await loadZone(); else paint();
+        } catch (ex) {
+          setBusy(applyBtn, false);
+          showFormError(errBox, ex.message || "Could not apply Cloudflare DNS sync.");
+        }
+      });
       return;
     }
     if (btn.matches("[data-cf-refresh]")) {

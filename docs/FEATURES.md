@@ -21,7 +21,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 
 ## Feature matrix
 
-| Capability | Common in panels | VPSDeck 0.44.0 |
+| Capability | Common in panels | VPSDeck 0.45.0 |
 | --- | --- | --- |
 | Static, PHP and reverse-proxy websites | Yes | Yes — Caddy blocks with validation and rollback |
 | Automatic HTTPS / custom certificates | Yes | Yes — Let's Encrypt via Caddy, internal, custom files, or HTTP only |
@@ -30,7 +30,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | DNS records and zone export | Yes | Yes — A, AAAA, CNAME, MX, TXT, NS, SRV, CAA; BIND zone render, check, reload, export |
 | Domain renewal tracking | Sometimes | Yes — registrar, expiry, nameservers, notes; expiring-soon indicators |
 | Local DNS publishing | Yes (Hestia/Virtualmin) | Yes — BIND 9 with `named-checkzone` validation and atomically restored failures |
-| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.44.0 — zone export and copy-ready records provided instead |
+| External DNS providers (Cloudflare, Route 53…) | Yes in Virtualmin/1Panel | Not in 0.45.0 — zone export and copy-ready records provided instead |
 | Docker containers (run, start/stop, logs, inspect) | Yes | Yes — with CPU/memory stats and masked secret env vars |
 | Docker Compose stacks | Yes (Coolify/1Panel) | Yes — managed stacks with validated deploy, edit/redeploy, restart, down and remove |
 | Images, volumes, networks | Yes | Yes — list, pull/create, remove |
@@ -51,7 +51,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | Per-site PHP limits | Yes | Yes — `.user.ini` managed block per PHP website: memory_limit, upload_max_filesize, post_max_size, max_execution_time, display_errors (validated, existing lines preserved) |
 | Per-site redirects, HSTS, headers & caching | Yes | Yes — Edge settings per website: path redirects (301/302/307/308), HSTS (+ includeSubDomains), custom response headers and static-asset Cache-Control, rendered into Caddy with validation and rollback |
 | Server / panel restart | Yes | Yes — admin-only Restart panel (self re-exec, services untouched) and Reboot server (`systemctl reboot`, typed REBOOT confirmation), dry-run safe and audited |
-| Cloud provider APIs (Hetzner / DigitalOcean / Vultr / Linode) | Yes | Yes — connect API tokens, list servers, create servers with region/size/OS/SSH-key dropdowns, delete with typed confirmation, start/stop/reboot |
+| Cloud provider APIs (Hetzner / DigitalOcean / Vultr / Linode) | Yes | Yes — connect API tokens, list servers, create servers with region/size/OS/SSH-key dropdowns plus inline SSH key upload, optional cloud-init VPSDeck bootstrap, delete with typed confirmation, start/stop/reboot |
 | Website DNS checks | Yes | Yes — per-site DNS check modal: A/AAAA/www (CNAME)/MX/SPF compared with server IPs and mail hosting, OK/Warning/Missing/Wrong badges with expected vs found and hints |
 | Cloudflare DNS/TLS | Yes | Yes — API token connection, zone records (A/AAAA/CNAME/TXT/MX) create/list/edit/delete, proxy toggle, SSL mode + Always Use HTTPS, automatic A/AAAA/www CNAME creation, update and cleanup for websites, one-click sync for existing sites with ownership tracking + confirmation diff preview, and a per-website DNS check comparing expected records with the Cloudflare zone (OK / Missing / Wrong per record, with a Fix with sync action) |
 | Git deployment / staging | Yes | Git deploy per static/PHP website: repo URL + branch, clone on empty root, fetch/reset on later deploys; every deploy snapshots the site (before-deploy + deployed state, newest 10 kept) and the Git modal lists releases with one-click rollback (safety snapshot first); no separate staging environment yet |

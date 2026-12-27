@@ -153,7 +153,7 @@ Then open the panel URL and create the administrator account. Setup only works o
 | --- | --- |
 | `VPSDECK_DOMAIN` | Panel FQDN for Caddy HTTPS reverse proxy |
 | `VPSDECK_ACME_EMAIL` | ACME account email for that site |
-| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.44.0`); `latest` follows GitHub's newest release |
+| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.45.0`); `latest` follows GitHub's newest release |
 | `VPSDECK_BIN` | Install this local binary instead of downloading |
 | `VPSDECK_SKIP_DOCKER=1` | Skip Docker / Compose packages |
 | `VPSDECK_SKIP_PHP=1` | Skip PHP-FPM and common PHP extensions |
@@ -330,7 +330,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for request flow, schema and sy
 
 ## Limitations & roadmap
 
-VPSDeck 0.44.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
+VPSDeck 0.45.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
 
 - No 2FA, API tokens, multi-user roles/resellers, web terminal, cron editor or firewall/fail2ban rule editor.
 - The file manager is intentionally limited to `VPSDECK_WEB_ROOT` and static/PHP site roots; it does not browse the whole server filesystem, and there is no archive/zip extraction or folder download yet.
@@ -348,7 +348,7 @@ The feature set was cross-checked against [CloudPanel](https://www.cloudpanel.io
 
 ## Project status
 
-VPSDeck 0.44.0 was built and verified on Debian 13:
+VPSDeck 0.45.0 was built and verified on Debian 13:
 
 - `go test ./...` passes across `integrations`, `panel`, `store` and `system`; `go vet` and `gofmt` are clean.
 - The embedded UI was driven in headless Chromium across every page and flow with zero console or network errors, including file-manager create/edit/upload/conflict/rename/delete flows, light/dark themes and a 390×844 mobile viewport.
@@ -356,6 +356,12 @@ VPSDeck 0.44.0 was built and verified on Debian 13:
 - `scripts/install.sh` passed `bash -n` and its download/checksum URLs match the published release assets; it has not been executed end-to-end on a clean VPS from this environment. Run it on a fresh Debian/Ubuntu VPS (or a snapshot) first and report anything it misses.
 
 ## Changelog
+
+### 0.45.0
+
+- **Cloud create improvements — inline SSH key upload:** the Create server modal on the Cloud providers page now has an **Add key** button next to the SSH key select. Enter a key name and paste a public key (validated like the SSH key manager); VPSDeck uploads it to the provider account (`POST /api/cloud-providers/{provider}/ssh-keys` → Hetzner `/ssh_keys`, DigitalOcean `/account/keys`, Vultr `/ssh-keys`, Linode `/profile/sshkeys`), adds it to the dropdown and selects it — no more jumping to the provider console first. Audited as `cloud.ssh_key`.
+- **Cloud-init VPSDeck bootstrap:** a new **Install VPSDeck automatically (cloud-init)** checkbox on the create form (with an optional panel domain passed as `VPSDECK_DOMAIN`) sends a `#cloud-config` that runs the official installer on first boot — `user_data` for Hetzner/DigitalOcean/Vultr (base64 for Vultr) and Linode's `metadata.user_data`. The create response and audit note the bootstrap.
+- Tests: `TestCloudAddSSHKeyAndBootstrapUserData` covers key upload and the user-data payload for all four providers; the Chromium flow drove the modal against a mock Hetzner API.
 
 ### 0.44.0
 

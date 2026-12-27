@@ -73,14 +73,23 @@ function openCreateModal(p, opts) {
   const noKey = !(opts.ssh_keys || []).length;
   const body = `<form id="cp-create-form" novalidate>
     <div class="form-error" id="cp-create-error" role="alert"></div>
-    ${noKey ? `<div class="notice" style="margin-bottom:12px">${icon("info")}<div><strong>No SSH keys found</strong> in your ${esc(p.name)} account. Add an SSH key in the provider console first; VPSDeck requires an SSH key so you can log in securely.</div></div>` : ""}
+    ${noKey ? `<div class="notice" style="margin-bottom:12px">${icon("info")}<div><strong>No SSH keys found</strong> in your ${esc(p.name)} account. Add one below (or in the provider console) — VPSDeck requires an SSH key so you can log in securely.</div></div>` : ""}
     <div class="form-grid">
       <div class="field span-2"><label for="cpc-name">Server name</label><input class="input mono" id="cpc-name" maxlength="63" placeholder="web-2" autocomplete="off" spellcheck="false"><div class="hint">Letters, digits, dots, underscores and dashes (1–63 chars).</div></div>
       <div class="field"><label for="cpc-region">Region</label><select class="input" id="cpc-region">${opt(opts.regions)}</select></div>
       <div class="field"><label for="cpc-size">Size / plan</label><select class="input" id="cpc-size">${opt(opts.sizes, true)}</select></div>
       <div class="field"><label for="cpc-image">OS image</label><select class="input" id="cpc-image">${opt(opts.images)}</select></div>
-      <div class="field"><label for="cpc-key">SSH key</label><select class="input" id="cpc-key">${opt(opts.ssh_keys)}</select></div>
+      <div class="field"><label for="cpc-key">SSH key</label><div class="row" style="gap:6px"><select class="input" id="cpc-key" style="flex:1;min-width:0">${opt(opts.ssh_keys)}</select><button type="button" class="btn btn-sm" id="cpc-add-key" title="Upload a new SSH key to ${esc(p.name)}">${icon("plus")}Add key</button></div></div>
     </div>
+    <div id="cpc-newkey" style="display:none;margin-top:12px;padding:12px;border:1px solid var(--line);border-radius:10px">
+      <div class="form-grid">
+        <div class="field"><label for="cpc-keyname">Key name</label><input class="input" id="cpc-keyname" maxlength="63" placeholder="laptop-2026" autocomplete="off" spellcheck="false"></div>
+        <div class="field span-2"><label for="cpc-keypub">Public key</label><textarea class="input mono" id="cpc-keypub" rows="2" placeholder="ssh-ed25519 AAAA… you@laptop" autocomplete="off" spellcheck="false" style="resize:vertical"></textarea><div class="hint">Paste the contents of your <code>~/.ssh/id_ed25519.pub</code>. The key is uploaded to your ${esc(p.name)} account.</div></div>
+      </div>
+      <div class="row" style="gap:8px;margin-top:8px"><button type="button" class="btn btn-sm btn-primary" id="cpc-key-save">${icon("upload")}Upload key</button><button type="button" class="btn btn-sm" id="cpc-key-cancel">Cancel</button></div>
+    </div>
+    <label class="check" style="margin-top:14px"><input type="checkbox" id="cpc-bootstrap"><span class="check-text"><span>Install VPSDeck automatically (cloud-init)</span><span class="check-sub">Runs the official installer on first boot via cloud-init user-data.</span></span></label>
+    <div class="field" id="cpc-paneldomain-field" style="display:none;margin-top:8px;max-width:420px"><label for="cpc-paneldomain">Panel domain (optional)</label><input class="input mono" id="cpc-paneldomain" placeholder="panel.example.com" autocomplete="off" spellcheck="false"><div class="hint">Passed as <code>VPSDECK_DOMAIN</code> so Caddy serves the panel with HTTPS.</div></div>
     <p class="form-note" style="margin-top:10px">The server is created at ${esc(p.name)} with the selected SSH key. Provider billing starts immediately. Creation can take a moment; refresh the list afterwards.</p>
   </form>`;
   const m = openModal({
@@ -88,18 +97,68 @@ function openCreateModal(p, opts) {
     sub: "Choose region, size, OS image and SSH key",
     size: "wide",
     body,
-    footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="cpc-save" ${noKey || !(opts.images || []).length || !(opts.sizes || []).length || !(opts.regions || []).length ? "disabled" : ""}>${icon("plus")}Create server</button>`,
+    footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="cpc-save">${icon("plus")}Create server</button>`,
   });
   const q = (sel) => m.bodyEl.querySelector(sel);
   const err = q("#cp-create-error");
   const save = m.footerEl.querySelector("#cpc-save");
+  const updateSave = () => {
+    save.disabled = !(q("#cpc-name").value.trim() && q("#cpc-region").value && q("#cpc-size").value && q("#cpc-image").value && q("#cpc-key").value);
+  };
+  ["#cpc-name", "#cpc-region", "#cpc-size", "#cpc-image", "#cpc-key"].forEach((sel) => {
+    const el = q(sel);
+    el.addEventListener("input", updateSave);
+    el.addEventListener("change", updateSave);
+  });
+  updateSave();
   m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
   setTimeout(() => q("#cpc-name").focus(), 60);
+
+  const addKeyBlock = q("#cpc-newkey");
+  q("#cpc-add-key").addEventListener("click", () => {
+    addKeyBlock.style.display = "";
+    hideFormError(err);
+    q("#cpc-keyname").focus();
+  });
+  q("#cpc-key-cancel").addEventListener("click", () => { addKeyBlock.style.display = "none"; });
+  q("#cpc-key-save").addEventListener("click", async () => {
+    hideFormError(err);
+    const name = q("#cpc-keyname").value.trim();
+    const pub = q("#cpc-keypub").value.trim();
+    if (!name) { showFormError(err, "Enter a name for the key."); return; }
+    if (!pub) { showFormError(err, "Paste the public key."); return; }
+    const btn = q("#cpc-key-save");
+    setBusy(btn, true, "Uploading…");
+    try {
+      const res = await api(`/cloud-providers/${p.id}/ssh-keys`, { method: "POST", body: { name, public_key: pub } });
+      const k = res.key || {};
+      const sel = q("#cpc-key");
+      const o = document.createElement("option");
+      o.value = k.id || ""; o.textContent = k.label || name;
+      sel.appendChild(o);
+      sel.value = o.value;
+      addKeyBlock.style.display = "none";
+      q("#cpc-keyname").value = "";
+      q("#cpc-keypub").value = "";
+      setBusy(btn, false);
+      toast(res.message || "SSH key added.");
+      updateSave();
+    } catch (e) {
+      setBusy(btn, false);
+      showFormError(err, e.message || "Could not add the SSH key.");
+    }
+  });
+
+  const bootBox = q("#cpc-bootstrap");
+  const domainField = q("#cpc-paneldomain-field");
+  bootBox.addEventListener("change", () => { domainField.style.display = bootBox.checked ? "" : "none"; });
+
   save.addEventListener("click", async () => {
     hideFormError(err);
     const payload = {
       name: q("#cpc-name").value.trim(), region: q("#cpc-region").value, size: q("#cpc-size").value,
       image: q("#cpc-image").value, ssh_key: q("#cpc-key").value,
+      bootstrap: bootBox.checked, panel_domain: bootBox.checked ? q("#cpc-paneldomain").value.trim() : "",
     };
     if (!payload.name) { showFormError(err, "Enter a server name."); return; }
     if (!payload.region || !payload.size || !payload.image || !payload.ssh_key) { showFormError(err, "Select a region, size, OS image and SSH key."); return; }

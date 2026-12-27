@@ -188,6 +188,7 @@ flowchart LR
 ### Cloud providers
 
 - `internal/integrations/cloud_providers.go` defines normalized `CloudServer`/`CloudAPI` clients for Hetzner, DigitalOcean, Vultr and Linode (list + start/stop/reboot with per-provider endpoints and error message parsing). `panel/cloud_providers.go` stores tokens in `cloud_provider_token_<id>` settings, validates tokens via `ListServers` before saving, lists providers concurrently, and exposes `GET /api/cloud-providers`, `PUT /api/cloud-providers/{provider}`, `POST /api/cloud-providers/{provider}/servers/{id}/action`. UI `pages/providers.js`. Tests cover each provider's parsing/action paths and the panel API (token redaction, validation, actions, disconnect, audit).
+- **Cloud create depth (0.45.0):** `CloudAPI.AddSSHKey` uploads a validated public key (per-provider POST) and returns a selectable `CloudOption`; `POST /api/cloud-providers/{provider}/ssh-keys` exposes it (audited `cloud.ssh_key`). `CloudCreateRequest` adds `bootstrap` + `panel_domain`: `CloudInitVPSDeck` renders a `#cloud-config` running the installer (`VPSDECK_DOMAIN=…` when set), sent as `user_data` (Hetzner, DigitalOcean), base64 `user_data` (Vultr) or `metadata.user_data` (Linode). UI: inline **Add key** form and the cloud-init checkbox in the create modal. Tests: `cloud_providers_bootstrap_test.go`.
 
 ### Cloudflare, Git, deliverability and remote servers
 

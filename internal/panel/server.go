@@ -213,6 +213,7 @@ func (s *Server) routes() {
 	m.Handle("POST /api/cloud-providers/{provider}/servers/{id}/action", s.auth(http.HandlerFunc(s.handleCloudServerAction)))
 	m.Handle("GET /api/cloud-providers/{provider}/options", s.auth(http.HandlerFunc(s.handleCloudProviderOptions)))
 	m.Handle("POST /api/cloud-providers/{provider}/servers", s.auth(http.HandlerFunc(s.handleCloudCreateServer)))
+	m.Handle("POST /api/cloud-providers/{provider}/ssh-keys", s.auth(http.HandlerFunc(s.handleCloudAddSSHKey)))
 	m.Handle("DELETE /api/cloud-providers/{provider}/servers/{id}", s.auth(http.HandlerFunc(s.handleCloudDeleteServer)))
 	m.Handle("POST /api/sites/apply", s.auth(http.HandlerFunc(s.handleApplySites)))
 	m.Handle("POST /api/sites/health/check", s.auth(http.HandlerFunc(s.handleCheckSitesHealth)))

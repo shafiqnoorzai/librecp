@@ -29,11 +29,22 @@ type CloudOptions struct {
 
 // CloudCreateRequest is the normalized create-server form payload.
 type CloudCreateRequest struct {
-	Name   string `json:"name"`
-	Region string `json:"region"`
-	Size   string `json:"size"`
-	Image  string `json:"image"`
-	SSHKey string `json:"ssh_key"`
+	Name        string `json:"name"`
+	Region      string `json:"region"`
+	Size        string `json:"size"`
+	Image       string `json:"image"`
+	SSHKey      string `json:"ssh_key"`
+	Bootstrap   bool   `json:"bootstrap"`
+	PanelDomain string `json:"panel_domain,omitempty"`
+}
+
+// CloudInitVPSDeck returns a cloud-config that installs VPSDeck on first boot.
+func CloudInitVPSDeck(panelDomain string) string {
+	install := "curl -fsSL https://raw.githubusercontent.com/shafiqnoorzai/vpsdeck/latest/scripts/install.sh -o /tmp/vpsdeck-install.sh && bash /tmp/vpsdeck-install.sh"
+	if d := strings.TrimSpace(panelDomain); d != "" {
+		install = "VPSDECK_DOMAIN=" + d + " " + install
+	}
+	return "#cloud-config\npackage_update: true\nruncmd:\n  - [ sh, -c, " + strconv.Quote(install) + " ]\n"
 }
 
 func optionIDValid(id string) bool {
@@ -343,11 +354,18 @@ func (c *CloudAPI) CreateServer(ctx context.Context, req CloudCreateRequest) (Cl
 			return CloudServer{}, fmt.Errorf("select a valid %s", label)
 		}
 	}
+	userData := ""
+	if req.Bootstrap {
+		userData = CloudInitVPSDeck(req.PanelDomain)
+	}
 	switch c.Provider {
 	case "hetzner":
 		body := map[string]any{
 			"name": req.Name, "server_type": req.Size, "image": numericOrString(req.Image), "location": req.Region,
 			"ssh_keys": []any{numericOrString(req.SSHKey)},
+		}
+		if userData != "" {
+			body["user_data"] = userData
 		}
 		var resp struct {
 			Server struct {
@@ -370,6 +388,9 @@ func (c *CloudAPI) CreateServer(ctx context.Context, req CloudCreateRequest) (Cl
 		return CloudServer{Provider: "hetzner", ID: fmt.Sprintf("%d", resp.Server.ID), Name: resp.Server.Name, Status: resp.Server.Status, Region: req.Region, Type: req.Size, PublicIPv4: resp.Server.PublicNet.IPv4.IP, PublicIPv6: resp.Server.PublicNet.IPv6.IP}, nil
 	case "digitalocean":
 		body := map[string]any{"name": req.Name, "region": req.Region, "size": req.Size, "image": req.Image, "ssh_keys": []any{numericOrString(req.SSHKey)}, "ipv6": true, "monitoring": true}
+		if userData != "" {
+			body["user_data"] = userData
+		}
 		var resp struct {
 			Server struct {
 				ID     int64  `json:"id"`
@@ -388,6 +409,9 @@ func (c *CloudAPI) CreateServer(ctx context.Context, req CloudCreateRequest) (Cl
 		}
 		key := numericOrString(req.SSHKey)
 		body := map[string]any{"region": req.Region, "plan": req.Size, "os_id": osID, "sshkey_id": []any{key}, "label": req.Name, "hostname": req.Name}
+		if userData != "" {
+			body["user_data"] = base64.StdEncoding.EncodeToString([]byte(userData))
+		}
 		var resp struct {
 			Instance struct {
 				ID     string `json:"id"`
@@ -415,6 +439,9 @@ func (c *CloudAPI) CreateServer(ctx context.Context, req CloudCreateRequest) (Cl
 			return CloudServer{}, fmt.Errorf("Linode SSH key has no public key content")
 		}
 		body := map[string]any{"region": req.Region, "type": req.Size, "image": req.Image, "label": req.Name, "authorized_keys": []string{keyResp.Key}, "root_pass": randomRootPassword()}
+		if userData != "" {
+			body["metadata"] = map[string]any{"user_data": base64.StdEncoding.EncodeToString([]byte(userData))}
+		}
 		var resp struct {
 			ID     int64    `json:"id"`
 			Label  string   `json:"label"`
@@ -432,6 +459,81 @@ func (c *CloudAPI) CreateServer(ctx context.Context, req CloudCreateRequest) (Cl
 		return srv, nil
 	}
 	return CloudServer{}, fmt.Errorf("unsupported cloud provider %q", c.Provider)
+}
+
+// AddSSHKey uploads a public key to the provider account and returns it as a
+// selectable option for CreateServer.
+func (c *CloudAPI) AddSSHKey(ctx context.Context, name, publicKey string) (CloudOption, error) {
+	name = strings.TrimSpace(name)
+	line := strings.TrimSpace(publicKey)
+	if len(name) < 1 || len(name) > 63 || strings.ContainsAny(name, " \t\r\n\x00") {
+		return CloudOption{}, fmt.Errorf("key name must be 1-63 characters without spaces")
+	}
+	if _, err := ParseSSHPublicKey(line); err != nil {
+		return CloudOption{}, err
+	}
+	line = strings.Join(strings.Fields(line), " ")
+	switch c.Provider {
+	case "hetzner":
+		var resp struct {
+			SSHKey struct {
+				ID   int64  `json:"id"`
+				Name string `json:"name"`
+			} `json:"ssh_key"`
+		}
+		if err := c.do(ctx, http.MethodPost, "/ssh_keys", map[string]any{"name": name, "public_key": line}, &resp); err != nil {
+			return CloudOption{}, err
+		}
+		label := resp.SSHKey.Name
+		if label == "" {
+			label = name
+		}
+		return CloudOption{ID: strconv.FormatInt(resp.SSHKey.ID, 10), Label: label}, nil
+	case "digitalocean":
+		var resp struct {
+			SSHKey struct {
+				ID   int64  `json:"id"`
+				Name string `json:"name"`
+			} `json:"ssh_key"`
+		}
+		if err := c.do(ctx, http.MethodPost, "/account/keys", map[string]any{"name": name, "public_key": line}, &resp); err != nil {
+			return CloudOption{}, err
+		}
+		label := resp.SSHKey.Name
+		if label == "" {
+			label = name
+		}
+		return CloudOption{ID: strconv.FormatInt(resp.SSHKey.ID, 10), Label: label}, nil
+	case "vultr":
+		var resp struct {
+			SSHKey struct {
+				ID   string `json:"id"`
+				Name string `json:"name"`
+			} `json:"ssh_key"`
+		}
+		if err := c.do(ctx, http.MethodPost, "/ssh-keys", map[string]any{"name": name, "ssh_key": line}, &resp); err != nil {
+			return CloudOption{}, err
+		}
+		label := resp.SSHKey.Name
+		if label == "" {
+			label = name
+		}
+		return CloudOption{ID: resp.SSHKey.ID, Label: label}, nil
+	case "linode":
+		var resp struct {
+			ID    int64  `json:"id"`
+			Label string `json:"label"`
+		}
+		if err := c.do(ctx, http.MethodPost, "/profile/sshkeys", map[string]any{"label": name, "ssh_key": line}, &resp); err != nil {
+			return CloudOption{}, err
+		}
+		label := resp.Label
+		if label == "" {
+			label = name
+		}
+		return CloudOption{ID: strconv.FormatInt(resp.ID, 10), Label: label}, nil
+	}
+	return CloudOption{}, fmt.Errorf("unsupported cloud provider %q", c.Provider)
 }
 
 // DeleteServer destroys a server at the provider.

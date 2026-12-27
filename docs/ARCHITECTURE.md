@@ -160,6 +160,10 @@ flowchart LR
 
 - **Create/delete (0.25.0):** `CloudAPI.Options` loads regions/sizes/images/SSH keys per provider; `CloudAPI.CreateServer` validates the name and IDs and maps to each provider's create API; `CloudAPI.DeleteServer` destroys by ID. Panel handlers `handleCloudProviderOptions`, `handleCloudCreateServer`, `handleCloudDeleteServer` expose the options/create/delete endpoints and audit actions. Frontend `providers.js` adds Create server modal dropdowns and typed-confirmation Delete buttons; tests `TestCloudProviderOptionsCreateDelete`, `TestCloudProviderCreateDeleteAPI`.
 
+### Webhooks and panel events
+
+- `integrations/notify_webhooks.go`: `ValidateWebhookURL`, `SendSlackWebhook`, `SendDiscordWebhook`, `SendGenericWebhook` (HMAC-SHA256 signature header). `panel/notifications.go` adds Slack/Discord/generic fields to `NotificationConfig`, channel selection, test support, and `formatWebhookText`. `s.audit` calls `notifyEvent("panel.event", …)` for audited actions when `EventPanelEvents` is enabled (excluding auth.login/logout and notification config/test). UI `pages/notifications.js` adds three webhook cards + panel events checkbox. Tests: `TestWebhookSenders`, `TestWebhookNotificationChannelsAndPanelEvents`.
+
 ### Scoped tokens and sessions
 
 - `api_tokens.scopes` is stored comma-separated and exposed as a JSON array. `panel/roles.go` implements `sessionFromAPIToken` returning scopes and `tokenScopeAllowed`; `auth.go` applies role checks then scope checks before CSRF (bearer requests skip CSRF). `panel/sessions.go` + `store/session_info.go` list non-expired sessions with 16-char hash prefixes and support revoke by prefix (own user unless admin), revoke-others, and current-session protection. Settings UI adds scope checkboxes, permissions column, Active sessions panel and revoke actions; tests `TestScopedAPITokens`, `TestActiveSessionsListAndRevoke`.

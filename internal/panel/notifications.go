@@ -24,25 +24,33 @@ const (
 // NotificationConfig is persisted as JSON in the settings table. Secret fields
 // are included in storage but omitted from API responses.
 type NotificationConfig struct {
-	Enabled          bool    `json:"enabled"`
-	EmailEnabled     bool    `json:"email_enabled"`
-	SMTPHost         string  `json:"smtp_host"`
-	SMTPPort         int     `json:"smtp_port"`
-	SMTPSecurity     string  `json:"smtp_security"`
-	SMTPUsername     string  `json:"smtp_username"`
-	SMTPPassword     string  `json:"smtp_password,omitempty"`
-	SMTPFrom         string  `json:"smtp_from"`
-	SMTPTo           string  `json:"smtp_to"`
-	TelegramEnabled  bool    `json:"telegram_enabled"`
-	TelegramToken    string  `json:"telegram_token,omitempty"`
-	TelegramChatID   string  `json:"telegram_chat_id"`
-	EventServiceDown bool    `json:"event_service_down"`
-	EventDiskHigh    bool    `json:"event_disk_high"`
-	EventMemoryHigh  bool    `json:"event_memory_high"`
-	EventBackupFail  bool    `json:"event_backup_failed"`
-	EventAdminLogin  bool    `json:"event_admin_login"`
-	DiskThreshold    float64 `json:"disk_threshold"`
-	MemoryThreshold  float64 `json:"memory_threshold"`
+	Enabled           bool    `json:"enabled"`
+	EmailEnabled      bool    `json:"email_enabled"`
+	SMTPHost          string  `json:"smtp_host"`
+	SMTPPort          int     `json:"smtp_port"`
+	SMTPSecurity      string  `json:"smtp_security"`
+	SMTPUsername      string  `json:"smtp_username"`
+	SMTPPassword      string  `json:"smtp_password,omitempty"`
+	SMTPFrom          string  `json:"smtp_from"`
+	SMTPTo            string  `json:"smtp_to"`
+	TelegramEnabled   bool    `json:"telegram_enabled"`
+	TelegramToken     string  `json:"telegram_token,omitempty"`
+	TelegramChatID    string  `json:"telegram_chat_id"`
+	SlackEnabled      bool    `json:"slack_enabled"`
+	SlackWebhookURL   string  `json:"slack_webhook_url,omitempty"`
+	DiscordEnabled    bool    `json:"discord_enabled"`
+	DiscordWebhookURL string  `json:"discord_webhook_url,omitempty"`
+	WebhookEnabled    bool    `json:"webhook_enabled"`
+	WebhookURL        string  `json:"webhook_url,omitempty"`
+	WebhookSecret     string  `json:"webhook_secret,omitempty"`
+	EventServiceDown  bool    `json:"event_service_down"`
+	EventDiskHigh     bool    `json:"event_disk_high"`
+	EventMemoryHigh   bool    `json:"event_memory_high"`
+	EventBackupFail   bool    `json:"event_backup_failed"`
+	EventAdminLogin   bool    `json:"event_admin_login"`
+	EventPanelEvents  bool    `json:"event_panel_events"`
+	DiskThreshold     float64 `json:"disk_threshold"`
+	MemoryThreshold   float64 `json:"memory_threshold"`
 }
 
 func defaultNotificationConfig() NotificationConfig {
@@ -86,6 +94,10 @@ func sanitizedNotificationConfig(cfg NotificationConfig) NotificationConfig {
 	out := cfg
 	out.SMTPPassword = ""
 	out.TelegramToken = ""
+	out.SlackWebhookURL = ""
+	out.DiscordWebhookURL = ""
+	out.WebhookURL = ""
+	out.WebhookSecret = ""
 	return out
 }
 
@@ -116,8 +128,23 @@ func validateNotificationConfig(cfg NotificationConfig) error {
 	if cfg.MemoryThreshold < 50 || cfg.MemoryThreshold > 99 {
 		return fmt.Errorf("memory alert threshold must be between 50 and 99")
 	}
-	if cfg.Enabled && !cfg.EmailEnabled && !cfg.TelegramEnabled {
-		return fmt.Errorf("enable email or Telegram before turning alerts on")
+	if cfg.Enabled && !cfg.EmailEnabled && !cfg.TelegramEnabled && !cfg.SlackEnabled && !cfg.DiscordEnabled && !cfg.WebhookEnabled {
+		return fmt.Errorf("enable at least one notification channel before turning alerts on")
+	}
+	if cfg.SlackEnabled {
+		if err := integrations.ValidateWebhookURL(cfg.SlackWebhookURL); err != nil {
+			return fmt.Errorf("Slack webhook URL is invalid: %w", err)
+		}
+	}
+	if cfg.DiscordEnabled {
+		if err := integrations.ValidateWebhookURL(cfg.DiscordWebhookURL); err != nil {
+			return fmt.Errorf("Discord webhook URL is invalid: %w", err)
+		}
+	}
+	if cfg.WebhookEnabled {
+		if err := integrations.ValidateWebhookURL(cfg.WebhookURL); err != nil {
+			return fmt.Errorf("generic webhook URL is invalid: %w", err)
+		}
 	}
 	if cfg.EmailEnabled {
 		if strings.TrimSpace(cfg.SMTPHost) == "" || cfg.SMTPPort <= 0 {
@@ -137,8 +164,21 @@ func validateNotificationConfig(cfg NotificationConfig) error {
 
 type notificationView struct {
 	NotificationConfig
-	SMTPPasswordSet  bool `json:"smtp_password_set"`
-	TelegramTokenSet bool `json:"telegram_token_set"`
+	SMTPPasswordSet   bool `json:"smtp_password_set"`
+	TelegramTokenSet  bool `json:"telegram_token_set"`
+	SlackWebhookSet   bool `json:"slack_webhook_set"`
+	DiscordWebhookSet bool `json:"discord_webhook_set"`
+	WebhookURLSet     bool `json:"webhook_url_set"`
+	WebhookSecretSet  bool `json:"webhook_secret_set"`
+}
+
+func notificationViewOf(cfg NotificationConfig) notificationView {
+	return notificationView{
+		NotificationConfig: sanitizedNotificationConfig(cfg),
+		SMTPPasswordSet:    cfg.SMTPPassword != "", TelegramTokenSet: cfg.TelegramToken != "",
+		SlackWebhookSet: cfg.SlackWebhookURL != "", DiscordWebhookSet: cfg.DiscordWebhookURL != "",
+		WebhookURLSet: cfg.WebhookURL != "", WebhookSecretSet: cfg.WebhookSecret != "",
+	}
 }
 
 func (s *Server) handleGetNotifications(w http.ResponseWriter, r *http.Request) {
@@ -149,7 +189,7 @@ func (s *Server) handleGetNotifications(w http.ResponseWriter, r *http.Request) 
 	}
 	logs, _ := s.store.ListNotificationLogs(60)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"config": notificationView{NotificationConfig: sanitizedNotificationConfig(cfg), SMTPPasswordSet: cfg.SMTPPassword != "", TelegramTokenSet: cfg.TelegramToken != ""},
+		"config": notificationViewOf(cfg),
 		"logs":   logs,
 	})
 }
@@ -174,11 +214,26 @@ func (s *Server) handleUpdateNotifications(w http.ResponseWriter, r *http.Reques
 	if cfg.SMTPPort == 0 {
 		cfg.SMTPPort = 587
 	}
+	cfg.WebhookURL = strings.TrimSpace(cfg.WebhookURL)
+	cfg.SlackWebhookURL = strings.TrimSpace(cfg.SlackWebhookURL)
+	cfg.DiscordWebhookURL = strings.TrimSpace(cfg.DiscordWebhookURL)
 	if cfg.SMTPPassword == "" {
 		cfg.SMTPPassword = existing.SMTPPassword
 	}
 	if cfg.TelegramToken == "" {
 		cfg.TelegramToken = existing.TelegramToken
+	}
+	if cfg.SlackWebhookURL == "" {
+		cfg.SlackWebhookURL = existing.SlackWebhookURL
+	}
+	if cfg.DiscordWebhookURL == "" {
+		cfg.DiscordWebhookURL = existing.DiscordWebhookURL
+	}
+	if cfg.WebhookURL == "" {
+		cfg.WebhookURL = existing.WebhookURL
+	}
+	if cfg.WebhookSecret == "" {
+		cfg.WebhookSecret = existing.WebhookSecret
 	}
 	if cfg.DiskThreshold == 0 {
 		cfg.DiskThreshold = 85
@@ -203,12 +258,21 @@ func (s *Server) handleUpdateNotifications(w http.ResponseWriter, r *http.Reques
 		if cfg.TelegramEnabled {
 			channels = append(channels, "telegram")
 		}
+		if cfg.SlackEnabled {
+			channels = append(channels, "slack")
+		}
+		if cfg.DiscordEnabled {
+			channels = append(channels, "discord")
+		}
+		if cfg.WebhookEnabled {
+			channels = append(channels, "webhook")
+		}
 		state = "enabled via " + strings.Join(channels, " + ")
 	}
 	s.audit(r, "notifications.update", "alert settings", "success", state)
 	logs, _ := s.store.ListNotificationLogs(60)
 	writeJSON(w, http.StatusOK, map[string]any{
-		"config": notificationView{NotificationConfig: sanitizedNotificationConfig(cfg), SMTPPasswordSet: cfg.SMTPPassword != "", TelegramTokenSet: cfg.TelegramToken != ""},
+		"config": notificationViewOf(cfg),
 		"logs":   logs,
 	})
 }
@@ -223,6 +287,17 @@ func (s *Server) sendNotification(cfg NotificationConfig, channel, event, subjec
 		}, subject, body)
 	case "telegram":
 		err = s.notifyTelegram(s.telegramAPIURL, cfg.TelegramToken, cfg.TelegramChatID, subject+"\n\n"+body, s.notifyHTTP)
+	case "slack":
+		err = integrations.SendSlackWebhook(context.Background(), s.notifyHTTP, cfg.SlackWebhookURL, formatWebhookText(subject, body))
+	case "discord":
+		err = integrations.SendDiscordWebhook(context.Background(), s.notifyHTTP, cfg.DiscordWebhookURL, formatWebhookText(subject, body))
+	case "webhook":
+		host, _ := os.Hostname()
+		payload := map[string]any{
+			"source": "vpsdeck", "event": event, "subject": subject, "message": body,
+			"host": host, "timestamp": time.Now().UTC().Format(time.RFC3339),
+		}
+		err = integrations.SendGenericWebhook(context.Background(), s.notifyHTTP, cfg.WebhookURL, cfg.WebhookSecret, event, payload)
 	default:
 		err = fmt.Errorf("unknown notification channel %q", channel)
 	}
@@ -237,6 +312,10 @@ func (s *Server) sendNotification(cfg NotificationConfig, channel, event, subjec
 	return err
 }
 
+func formatWebhookText(subject, body string) string {
+	return "*" + subject + "*\n" + body
+}
+
 func (s *Server) notificationChannels(cfg NotificationConfig) []string {
 	if !cfg.Enabled {
 		return nil
@@ -247,6 +326,15 @@ func (s *Server) notificationChannels(cfg NotificationConfig) []string {
 	}
 	if cfg.TelegramEnabled && strings.TrimSpace(cfg.TelegramToken) != "" && strings.TrimSpace(cfg.TelegramChatID) != "" {
 		out = append(out, "telegram")
+	}
+	if cfg.SlackEnabled && strings.TrimSpace(cfg.SlackWebhookURL) != "" {
+		out = append(out, "slack")
+	}
+	if cfg.DiscordEnabled && strings.TrimSpace(cfg.DiscordWebhookURL) != "" {
+		out = append(out, "discord")
+	}
+	if cfg.WebhookEnabled && strings.TrimSpace(cfg.WebhookURL) != "" {
+		out = append(out, "webhook")
 	}
 	return out
 }
@@ -282,6 +370,8 @@ func eventEnabled(cfg NotificationConfig, event string) bool {
 		return cfg.EventBackupFail
 	case "admin.login":
 		return cfg.EventAdminLogin
+	case "panel.event":
+		return cfg.EventPanelEvents
 	}
 	return false
 }
@@ -340,8 +430,8 @@ func (s *Server) handleTestNotification(w http.ResponseWriter, r *http.Request) 
 		return
 	}
 	channel := strings.ToLower(strings.TrimSpace(req.Channel))
-	if channel != "email" && channel != "telegram" {
-		s.fail(w, http.StatusBadRequest, "Choose email or telegram.")
+	if channel != "email" && channel != "telegram" && channel != "slack" && channel != "discord" && channel != "webhook" {
+		s.fail(w, http.StatusBadRequest, "Choose email, telegram, slack, discord or webhook.")
 		return
 	}
 	if channel == "email" && (strings.TrimSpace(cfg.SMTPHost) == "" || len(parseRecipients(cfg.SMTPTo)) == 0) {
@@ -350,6 +440,18 @@ func (s *Server) handleTestNotification(w http.ResponseWriter, r *http.Request) 
 	}
 	if channel == "telegram" && (cfg.TelegramToken == "" || cfg.TelegramChatID == "") {
 		s.fail(w, http.StatusBadRequest, "Save the Telegram bot token and chat ID before sending a test message.")
+		return
+	}
+	if channel == "slack" && strings.TrimSpace(cfg.SlackWebhookURL) == "" {
+		s.fail(w, http.StatusBadRequest, "Save a Slack webhook URL before sending a test message.")
+		return
+	}
+	if channel == "discord" && strings.TrimSpace(cfg.DiscordWebhookURL) == "" {
+		s.fail(w, http.StatusBadRequest, "Save a Discord webhook URL before sending a test message.")
+		return
+	}
+	if channel == "webhook" && strings.TrimSpace(cfg.WebhookURL) == "" {
+		s.fail(w, http.StatusBadRequest, "Save a generic webhook URL before sending a test message.")
 		return
 	}
 	subject := "VPSDeck test notification"

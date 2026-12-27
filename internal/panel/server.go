@@ -490,6 +490,18 @@ func (s *Server) audit(r *http.Request, action, target, status, detail string) {
 	if err := s.store.AddActivity(a); err != nil {
 		log.Printf("audit log: %v", err)
 	}
+	switch action {
+	case "auth.login", "auth.logout", "notifications.test", "notifications.update":
+		return
+	}
+	actor := a.Username
+	if actor == "" {
+		actor = "system"
+	}
+	subject := fmt.Sprintf("[VPSDeck] %s · %s", action, target)
+	body := fmt.Sprintf("Panel event\n\nActor: %s\nAction: %s\nTarget: %s\nStatus: %s\nDetail: %s\nIP: %s\nTime: %s",
+		actor, action, target, status, detail, a.IP, time.Now().Format("2006-01-02 15:04:05 MST")) + notificationTrailer()
+	s.notifyEvent("panel.event", subject, body)
 }
 
 // ---------- rate limiter ----------

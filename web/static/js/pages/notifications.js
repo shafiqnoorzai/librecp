@@ -7,6 +7,7 @@ const EVENT_LABELS = {
   "memory.high": "Memory usage",
   "backup.failed": "Backup failure",
   "admin.login": "Admin login",
+  "panel.event": "Panel event",
   "test": "Test message",
 };
 
@@ -32,7 +33,7 @@ export async function render(view) {
   const logs = data.logs || [];
   view.innerHTML = `
     <div class="page-head">
-      <div><h1>Notifications</h1><p class="page-sub">Email and Telegram alerts for service health, disk/memory thresholds, backup failures and administrator sign-ins.</p></div>
+      <div><h1>Notifications</h1><p class="page-sub">Email, Telegram, Slack, Discord and JSON webhook alerts for service health, thresholds, backups, logins and panel events.</p></div>
       <div class="page-actions"><button type="button" class="btn btn-sm" data-nt-refresh>${icon("refresh")}Refresh log</button></div>
     </div>
     <form id="notify-form" novalidate>
@@ -97,7 +98,30 @@ export async function render(view) {
           </section>
 
           <section class="panel">
-            <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Events & thresholds</div><div class="panel-sub">What triggers an alert</div></div></div>
+            <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Slack, Discord &amp; webhook</div><div class="panel-sub">Send alerts and panel events to external services</div></div></div>
+            <div class="panel-body">
+              <div class="field">
+                <label class="check"><input type="checkbox" id="nt-slack-enabled" ${c.slack_enabled ? "checked" : ""}><span><strong>Slack</strong> incoming webhook</span></label>
+                <input class="input mono" id="nt-slack-url" type="password" placeholder="${c.slack_webhook_set ? "Saved — leave blank to keep" : "https://hooks.slack.com/services/…"}" autocomplete="new-password" spellcheck="false">
+                <div class="row wrap" style="gap:8px;margin-top:8px"><button type="button" class="btn btn-sm" data-test-channel="slack">${icon("send")}Send test to Slack</button><span class="form-note" style="align-self:center">${c.slack_webhook_set ? "Webhook URL is saved." : "No webhook URL saved."}</span></div>
+              </div>
+              <div class="field" style="margin-top:16px">
+                <label class="check"><input type="checkbox" id="nt-discord-enabled" ${c.discord_enabled ? "checked" : ""}><span><strong>Discord</strong> webhook</span></label>
+                <input class="input mono" id="nt-discord-url" type="password" placeholder="${c.discord_webhook_set ? "Saved — leave blank to keep" : "https://discord.com/api/webhooks/…"}" autocomplete="new-password" spellcheck="false">
+                <div class="row wrap" style="gap:8px;margin-top:8px"><button type="button" class="btn btn-sm" data-test-channel="discord">${icon("send")}Send test to Discord</button><span class="form-note" style="align-self:center">${c.discord_webhook_set ? "Webhook URL is saved." : "No webhook URL saved."}</span></div>
+              </div>
+              <div class="field" style="margin-top:16px">
+                <label class="check"><input type="checkbox" id="nt-webhook-enabled" ${c.webhook_enabled ? "checked" : ""}><span><strong>Generic JSON webhook</strong></span></label>
+                <input class="input mono" id="nt-webhook-url" type="password" placeholder="${c.webhook_url_set ? "Saved — leave blank to keep" : "https://example.com/hooks/vpsdeck"}" autocomplete="new-password" spellcheck="false">
+                <input class="input mono" id="nt-webhook-secret" type="password" style="margin-top:8px" placeholder="${c.webhook_secret_set ? "Signing secret saved — leave blank to keep" : "Signing secret (optional)"}" autocomplete="new-password" spellcheck="false">
+                <div class="hint">POSTs JSON <code>{source, event, subject, message, host, timestamp}</code> with <code>X-VPSDeck-Event</code>; if a secret is set, <code>X-VPSDeck-Signature: sha256=HMAC(body)</code> is added. Webhook URLs are stored encrypted and never returned by the API.</div>
+                <div class="row wrap" style="gap:8px;margin-top:8px"><button type="button" class="btn btn-sm" data-test-channel="webhook">${icon("send")}Send test webhook</button><span class="form-note" style="align-self:center">${c.webhook_url_set ? "Webhook URL is saved." : "No webhook URL saved."}</span></div>
+              </div>
+            </div>
+          </section>
+
+          <section class="panel">
+            <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Events &amp; thresholds</div><div class="panel-sub">What triggers an alert</div></div></div>
             <div class="panel-body">
               <div class="grid-2" style="gap:8px 16px">
                 <label class="check"><input type="checkbox" id="nt-ev-service" ${c.event_service_down ? "checked" : ""}><span>Service down (installed systemd services)</span></label>
@@ -105,6 +129,7 @@ export async function render(view) {
                 <label class="check"><input type="checkbox" id="nt-ev-memory" ${c.event_memory_high ? "checked" : ""}><span>Memory usage over threshold</span></label>
                 <label class="check"><input type="checkbox" id="nt-ev-backup" ${c.event_backup_failed ? "checked" : ""}><span>Backup failures</span></label>
                 <label class="check"><input type="checkbox" id="nt-ev-login" ${c.event_admin_login ? "checked" : ""}><span>New admin login</span></label>
+                <label class="check"><input type="checkbox" id="nt-ev-panel" ${c.event_panel_events ? "checked" : ""}><span>Panel events (site/app/backup/cron/security changes)</span></label>
               </div>
               <div class="form-grid" style="margin-top:14px">
                 <div class="field"><label for="nt-disk-th">Disk threshold (%)</label><input class="input mono" id="nt-disk-th" type="number" min="50" max="99" value="${esc(String(c.disk_threshold || 85))}"></div>
@@ -136,11 +161,19 @@ export async function render(view) {
     telegram_enabled: q("#nt-tg-enabled").checked,
     telegram_token: q("#nt-tg-token").value.trim(),
     telegram_chat_id: q("#nt-tg-chat").value.trim(),
+    slack_enabled: q("#nt-slack-enabled").checked,
+    slack_webhook_url: q("#nt-slack-url").value.trim(),
+    discord_enabled: q("#nt-discord-enabled").checked,
+    discord_webhook_url: q("#nt-discord-url").value.trim(),
+    webhook_enabled: q("#nt-webhook-enabled").checked,
+    webhook_url: q("#nt-webhook-url").value.trim(),
+    webhook_secret: q("#nt-webhook-secret").value.trim(),
     event_service_down: q("#nt-ev-service").checked,
     event_disk_high: q("#nt-ev-disk").checked,
     event_memory_high: q("#nt-ev-memory").checked,
     event_backup_failed: q("#nt-ev-backup").checked,
     event_admin_login: q("#nt-ev-login").checked,
+    event_panel_events: q("#nt-ev-panel").checked,
     disk_threshold: Number(q("#nt-disk-th").value) || 85,
     memory_threshold: Number(q("#nt-memory-th").value) || 85,
   });

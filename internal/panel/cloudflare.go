@@ -11,6 +11,18 @@ import (
 	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
 )
 
+func validCFRecordID(id string) bool {
+	if id == "" || len(id) > 64 {
+		return false
+	}
+	for _, r := range id {
+		if !(r >= 'a' && r <= 'z' || r >= 'A' && r <= 'Z' || r >= '0' && r <= '9' || r == '_' || r == '-') {
+			return false
+		}
+	}
+	return true
+}
+
 const cloudflareTokenKey = "cloudflare_api_token"
 
 func (s *Server) cloudflareClient() (*integrations.Cloudflare, error) {
@@ -142,6 +154,53 @@ func (s *Server) handleCloudflareCreateRecord(w http.ResponseWriter, r *http.Req
 	}
 	s.audit(r, "cloudflare.dns_create", req.Type+" "+req.Name, "success", "Created Cloudflare record -> "+req.Content)
 	writeJSON(w, http.StatusCreated, rec)
+}
+
+func (s *Server) handleCloudflareUpdateRecord(w http.ResponseWriter, r *http.Request) {
+	cf, err := s.cloudflareClient()
+	if err != nil {
+		s.fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	var req cfRecordRequest
+	if err := decodeJSON(r, &req); err != nil {
+		s.fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	req.Type = strings.ToUpper(strings.TrimSpace(req.Type))
+	req.Name = strings.TrimSpace(req.Name)
+	req.Content = strings.TrimSpace(req.Content)
+	if req.Type != "A" && req.Type != "AAAA" && req.Type != "CNAME" && req.Type != "TXT" && req.Type != "MX" {
+		s.fail(w, http.StatusBadRequest, "Record type must be A, AAAA, CNAME, TXT or MX.")
+		return
+	}
+	if req.Name == "" || req.Content == "" || len(req.Name) > 255 || len(req.Content) > 2048 {
+		s.fail(w, http.StatusBadRequest, "Enter a record name and content.")
+		return
+	}
+	if req.TTL == 0 {
+		req.TTL = 1
+	}
+	if req.TTL != 1 && (req.TTL < 30 || req.TTL > 86400) {
+		s.fail(w, http.StatusBadRequest, "TTL must be 1 (auto) or between 30 and 86400 seconds.")
+		return
+	}
+	if !validCFRecordID(r.PathValue("record")) {
+		s.fail(w, http.StatusBadRequest, "Invalid record id.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
+	defer cancel()
+	rec, err := cf.UpdateRecord(ctx, r.PathValue("zone"), integrations.CFRecord{
+		ID: r.PathValue("record"), Type: req.Type, Name: req.Name, Content: req.Content, TTL: req.TTL,
+		Proxied: req.Proxied && req.Type != "TXT" && req.Type != "MX",
+	})
+	if err != nil {
+		s.fail(w, http.StatusBadGateway, err.Error())
+		return
+	}
+	s.audit(r, "cloudflare.dns_update", req.Type+" "+req.Name, "success", "Updated Cloudflare record -> "+req.Content)
+	writeJSON(w, http.StatusOK, rec)
 }
 
 func (s *Server) handleCloudflareDeleteRecord(w http.ResponseWriter, r *http.Request) {

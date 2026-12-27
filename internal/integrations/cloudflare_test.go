@@ -30,6 +30,8 @@ func TestCloudflareClient(t *testing.T) {
 			_, _ = w.Write([]byte(`{"success":true,"result":[{"id":"rec1","type":"A","name":"www.example.com","content":"1.2.3.4","ttl":1,"proxied":true}]}`))
 		case r.Method == "POST" && r.URL.Path == "/zones/zone1/dns_records":
 			_, _ = w.Write([]byte(`{"success":true,"result":{"id":"rec2","type":"TXT","name":"test.example.com","content":"hello","ttl":120,"proxied":false}}`))
+		case r.Method == "PATCH" && r.URL.Path == "/zones/zone1/dns_records/rec1":
+			_, _ = w.Write([]byte(`{"success":true,"result":{"id":"rec1","type":"A","name":"www.example.com","content":"5.6.7.8","ttl":300,"proxied":false}}`))
 		case r.Method == "DELETE" && r.URL.Path == "/zones/zone1/dns_records/rec1":
 			_, _ = w.Write([]byte(`{"success":true,"result":{"id":"rec1"}}`))
 		case r.Method == "GET" && strings.HasSuffix(r.URL.Path, "/settings/ssl"):
@@ -55,6 +57,13 @@ func TestCloudflareClient(t *testing.T) {
 	rec, err := cf.CreateRecord(context.Background(), "zone1", CFRecord{Type: "TXT", Name: "test.example.com", Content: "hello", TTL: 120})
 	if err != nil || rec.ID != "rec2" || lastMethod != "POST" || lastBody["type"] != "TXT" {
 		t.Fatalf("CreateRecord = %+v, %v body=%v", rec, err, lastBody)
+	}
+	upd, err := cf.UpdateRecord(context.Background(), "zone1", CFRecord{ID: "rec1", Type: "A", Name: "www.example.com", Content: "5.6.7.8", TTL: 300})
+	if err != nil || upd.Content != "5.6.7.8" || lastMethod != "PATCH" || lastBody["content"] != "5.6.7.8" || lastBody["ttl"].(float64) != 300 {
+		t.Fatalf("UpdateRecord = %+v, %v body=%v", upd, err, lastBody)
+	}
+	if _, err := cf.UpdateRecord(context.Background(), "zone1", CFRecord{ID: "bad/id", Type: "A"}); err == nil {
+		t.Error("invalid record id should fail")
 	}
 	if err := cf.DeleteRecord(context.Background(), "zone1", "rec1"); err != nil || lastMethod != "DELETE" {
 		t.Fatalf("DeleteRecord: %v", err)

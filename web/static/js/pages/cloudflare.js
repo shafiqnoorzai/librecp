@@ -1,5 +1,5 @@
 import { api } from "../runtime.js";
-import { icon, esc, toast, confirmDialog, setBusy, showFormError, hideFormError, fmtDateTime } from "../ui.js";
+import { icon, esc, toast, openModal, confirmDialog, setBusy, showFormError, hideFormError, fmtDateTime } from "../ui.js";
 
 let viewEl = null, data = null, zoneID = "", records = [], tls = { ssl_mode: "full", always_https: "on" };
 
@@ -13,7 +13,7 @@ function recordsHTML() {
       <td><code class="mono" style="display:block;max-width:300px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap" title="${esc(r.content)}">${esc(r.content)}</code></td>
       <td><span class="muted">${r.ttl === 1 ? "Auto" : esc(String(r.ttl))}</span></td>
       <td>${r.proxied ? `<span class="badge badge-amber">Proxied</span>` : `<span class="muted">DNS only</span>`}</td>
-      <td><div class="row-actions"><button type="button" class="btn btn-sm btn-icon btn-ghost" data-cf-del-record="${esc(r.id)}" title="Delete record" aria-label="Delete ${esc(r.name)}" style="color:var(--red)">${icon("trash")}</button></div></td>
+      <td><div class="row-actions"><button type="button" class="btn btn-sm btn-icon btn-ghost" data-cf-edit-record="${esc(r.id)}" title="Edit record" aria-label="Edit ${esc(r.name)}">${icon("edit")}</button><button type="button" class="btn btn-sm btn-icon btn-ghost" data-cf-del-record="${esc(r.id)}" title="Delete record" aria-label="Delete ${esc(r.name)}" style="color:var(--red)">${icon("trash")}</button></div></td>
     </tr>`).join("")}</tbody></table></div>`;
 }
 
@@ -85,6 +85,54 @@ function paint() {
   root.innerHTML = workspaceHTML();
 }
 
+function openEditRecord(rec) {
+  const types = ["A", "AAAA", "CNAME", "TXT", "MX"];
+  const ttlOpts = [[1, "Auto"], [120, "2 minutes"], [300, "5 minutes"], [600, "10 minutes"], [3600, "1 hour"], [86400, "1 day"]];
+  const body = `<form id="cf-edit-form" novalidate>
+    <div class="form-error" id="cf-edit-error" role="alert"></div>
+    <div class="form-grid">
+      <div class="field"><label for="cfe-type">Type</label><select class="input" id="cfe-type">${types.map((t) => `<option value="${t}" ${rec.type === t ? "selected" : ""}>${t}</option>`).join("")}</select></div>
+      <div class="field"><label for="cfe-name">Name</label><input class="input mono" id="cfe-name" value="${esc(rec.name)}" autocomplete="off" spellcheck="false"></div>
+      <div class="field span-2"><label for="cfe-content">Content</label><textarea class="input mono" id="cfe-content" rows="3" spellcheck="false">${esc(rec.content)}</textarea><div class="hint">TXT values can be long; no surrounding quotes needed.</div></div>
+      <div class="field"><label for="cfe-ttl">TTL</label><select class="input" id="cfe-ttl">${ttlOpts.map(([v, l]) => `<option value="${v}" ${Number(rec.ttl || 1) === v ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      <div class="field"><label class="check" style="margin-top:22px"><input type="checkbox" id="cfe-proxied" ${rec.proxied ? "checked" : ""}><span>Proxy through Cloudflare (A/AAAA/CNAME only)</span></label></div>
+    </div>
+  </form>`;
+  const m = openModal({
+    title: `Edit ${rec.type} record`,
+    sub: rec.name,
+    size: "wide",
+    body,
+    footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="cfe-save">${icon("save")}Save record</button>`,
+  });
+  const q = (sel) => m.bodyEl.querySelector(sel);
+  const err = q("#cf-edit-error");
+  const save = m.footerEl.querySelector("#cfe-save");
+  m.footerEl.querySelector("[data-cancel]").addEventListener("click", m.close);
+  save.addEventListener("click", async () => {
+    hideFormError(err);
+    const payload = {
+      type: q("#cfe-type").value,
+      name: q("#cfe-name").value.trim(),
+      content: q("#cfe-content").value.trim(),
+      ttl: Number(q("#cfe-ttl").value) || 1,
+      proxied: q("#cfe-proxied").checked,
+    };
+    if (!payload.name || !payload.content) { showFormError(err, "Record name and content are required."); return; }
+    setBusy(save, true, "Saving…");
+    try {
+      await api(`/cloudflare/zones/${zoneID}/records/${rec.id}`, { method: "PUT", body: payload });
+      m.close();
+      toast("DNS record updated.");
+      await loadZone();
+    } catch (ex) {
+      setBusy(save, false);
+      showFormError(err, ex.message || "Could not update the record.");
+    }
+  });
+  setTimeout(() => q("#cfe-name").focus(), 60);
+}
+
 async function loadZone() {
   if (!zoneID) return;
   try {
@@ -143,6 +191,11 @@ export async function render(view) {
         toast("DNS record created.");
         await loadZone();
       } catch (ex) { setBusy(btn, false); showFormError(err, ex.message); }
+      return;
+    }
+    if (btn.matches("[data-cf-edit-record]")) {
+      const rec = records.find((r) => String(r.id) === String(btn.dataset.cfEditRecord));
+      if (rec) openEditRecord(rec);
       return;
     }
     if (btn.matches("[data-cf-del-record]")) {

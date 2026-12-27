@@ -172,6 +172,7 @@ func (s *Server) routes() {
 	m.Handle("PUT /api/cloudflare", s.auth(http.HandlerFunc(s.handleUpdateCloudflare)))
 	m.Handle("GET /api/cloudflare/zones/{zone}/records", s.auth(http.HandlerFunc(s.handleCloudflareRecords)))
 	m.Handle("POST /api/cloudflare/zones/{zone}/records", s.auth(http.HandlerFunc(s.handleCloudflareCreateRecord)))
+	m.Handle("PUT /api/cloudflare/zones/{zone}/records/{record}", s.auth(http.HandlerFunc(s.handleCloudflareUpdateRecord)))
 	m.Handle("DELETE /api/cloudflare/zones/{zone}/records/{record}", s.auth(http.HandlerFunc(s.handleCloudflareDeleteRecord)))
 	m.Handle("GET /api/cloudflare/zones/{zone}/tls", s.auth(http.HandlerFunc(s.handleCloudflareGetTLS)))
 	m.Handle("PUT /api/cloudflare/zones/{zone}/tls", s.auth(http.HandlerFunc(s.handleCloudflareSetTLS)))

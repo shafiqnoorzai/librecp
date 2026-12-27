@@ -153,6 +153,27 @@ func (c *Cloudflare) CreateRecord(ctx context.Context, zoneID string, rec CFReco
 	return out, nil
 }
 
+func (c *Cloudflare) UpdateRecord(ctx context.Context, zoneID string, rec CFRecord) (CFRecord, error) {
+	if !validCFID(zoneID) || !validCFID(rec.ID) {
+		return CFRecord{}, fmt.Errorf("invalid zone or record id")
+	}
+	if rec.TTL == 0 {
+		rec.TTL = 1
+	}
+	payload := struct {
+		Type    string `json:"type"`
+		Name    string `json:"name"`
+		Content string `json:"content"`
+		TTL     int    `json:"ttl"`
+		Proxied bool   `json:"proxied"`
+	}{rec.Type, rec.Name, rec.Content, rec.TTL, rec.Proxied}
+	var out CFRecord
+	if err := c.call(ctx, http.MethodPatch, "/zones/"+zoneID+"/dns_records/"+rec.ID, payload, &out); err != nil {
+		return CFRecord{}, err
+	}
+	return out, nil
+}
+
 func (c *Cloudflare) DeleteRecord(ctx context.Context, zoneID, recordID string) error {
 	if !validCFID(zoneID) || !validCFID(recordID) {
 		return fmt.Errorf("invalid zone or record id")

@@ -158,6 +158,10 @@ flowchart LR
 - The panel mirrors mail domains, mailboxes and aliases in SQLite for display and counts. Operations fail cleanly if the container is not deployed or not running. If the mirror insert fails after DMS succeeded, the DMS change is rolled back.
 - Email DNS checklist: MX (`@ → mail host`, priority 10), SPF (`v=spf1 mx ~all`), DMARC (`v=DMARC1; p=none; rua=mailto:postmaster@<domain>`), DKIM (`mail._domainkey`), and a host A record when the mail hostname sits inside the managed zone. "Add missing records to zone" inserts missing values into the local DNS zone and runs the BIND sync.
 
+### Cloud providers
+
+- `internal/integrations/cloud_providers.go` defines normalized `CloudServer`/`CloudAPI` clients for Hetzner, DigitalOcean, Vultr and Linode (list + start/stop/reboot with per-provider endpoints and error message parsing). `panel/cloud_providers.go` stores tokens in `cloud_provider_token_<id>` settings, validates tokens via `ListServers` before saving, lists providers concurrently, and exposes `GET /api/cloud-providers`, `PUT /api/cloud-providers/{provider}`, `POST /api/cloud-providers/{provider}/servers/{id}/action`. UI `pages/providers.js`. Tests cover each provider's parsing/action paths and the panel API (token redaction, validation, actions, disconnect, audit).
+
 ### Cloudflare, Git, deliverability and remote servers
 
 - Cloudflare client (`internal/integrations/cloudflare.go`) + `panel/cloudflare.go`: token in settings, zones/records/TLS endpoints and `pages/cloudflare.js`.

@@ -24,6 +24,7 @@ import * as cron from "./js/pages/cron.js";
 import * as cloudflare from "./js/pages/cloudflare.js";
 import * as deliverability from "./js/pages/deliverability.js";
 import * as servers from "./js/pages/servers.js";
+import * as providers from "./js/pages/providers.js";
 import * as activity from "./js/pages/activity.js";
 import * as settings from "./js/pages/settings.js";
 
@@ -47,6 +48,7 @@ const routes = {
   cloudflare: { title: "Cloudflare", renderer: cloudflare.render },
   deliverability: { title: "Deliverability", renderer: deliverability.render },
   servers: { title: "Servers", renderer: servers.render },
+  providers: { title: "Cloud providers", renderer: providers.render },
   activity: { title: "Activity", renderer: activity.render },
   settings: { title: "Settings", renderer: settings.render },
 };
@@ -54,7 +56,7 @@ const routes = {
 const navGroups = [
   { label: "Overview", items: [["dashboard", "Overview", "dashboard"]] },
   { label: "Hosting", items: [["websites", "Websites", "globe"], ["apps", "App store", "grid"], ["files", "Files", "folder"], ["domains", "Domains", "network"], ["dns", "DNS", "layers"], ["cloudflare", "Cloudflare", "globe"], ["email", "Email", "mail"], ["deliverability", "Deliverability", "send"]] },
-  { label: "Infrastructure", items: [["docker", "Docker", "box"], ["databases", "Databases", "database"], ["backups", "Backups", "archive"], ["servers", "Servers", "server"]] },
+  { label: "Infrastructure", items: [["docker", "Docker", "box"], ["databases", "Databases", "database"], ["backups", "Backups", "archive"], ["servers", "Servers", "server"], ["providers", "Cloud providers", "globe"]] },
   { label: "System", items: [["server", "Server", "server"], ["security", "Security", "shield"], ["logs", "Logs", "terminal"], ["cron", "Cron", "clock"], ["users", "Users", "user"], ["notifications", "Notifications", "bell"], ["activity", "Activity", "activity"], ["settings", "Settings", "sliders"]] },
 ];
 

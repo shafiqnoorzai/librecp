@@ -187,6 +187,9 @@ func (s *Server) routes() {
 	m.Handle("POST /api/remote-servers/check-all", s.auth(http.HandlerFunc(s.handleCheckAllRemoteServers)))
 	m.Handle("POST /api/remote-servers/{id}/check", s.auth(http.HandlerFunc(s.handleCheckRemoteServer)))
 	m.Handle("GET /api/mail/deliverability", s.auth(http.HandlerFunc(s.handleDeliverability)))
+	m.Handle("GET /api/cloud-providers", s.auth(http.HandlerFunc(s.handleListCloudProviders)))
+	m.Handle("PUT /api/cloud-providers/{provider}", s.auth(http.HandlerFunc(s.handleUpdateCloudProvider)))
+	m.Handle("POST /api/cloud-providers/{provider}/servers/{id}/action", s.auth(http.HandlerFunc(s.handleCloudServerAction)))
 	m.Handle("POST /api/sites/apply", s.auth(http.HandlerFunc(s.handleApplySites)))
 	m.Handle("GET /api/php", s.auth(http.HandlerFunc(s.handlePHPInfo)))
 

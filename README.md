@@ -153,7 +153,7 @@ Then open the panel URL and create the administrator account. Setup only works o
 | --- | --- |
 | `VPSDECK_DOMAIN` | Panel FQDN for Caddy HTTPS reverse proxy |
 | `VPSDECK_ACME_EMAIL` | ACME account email for that site |
-| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.23.1`); `latest` follows GitHub's newest release |
+| `VPSDECK_VERSION` | `latest` | Release tag or version to download (for example `0.24.0`); `latest` follows GitHub's newest release |
 | `VPSDECK_BIN` | Install this local binary instead of downloading |
 | `VPSDECK_SKIP_DOCKER=1` | Skip Docker / Compose packages |
 | `VPSDECK_SKIP_PHP=1` | Skip PHP-FPM and common PHP extensions |
@@ -326,7 +326,7 @@ See [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) for request flow, schema and sy
 
 ## Limitations & roadmap
 
-VPSDeck 0.23.1 is a complete single-admin panel, not a hosting billing platform. Known gaps:
+VPSDeck 0.24.0 is a complete single-admin panel, not a hosting billing platform. Known gaps:
 
 - No 2FA, API tokens, multi-user roles/resellers, web terminal, cron editor or firewall/fail2ban rule editor.
 - The file manager is intentionally limited to `VPSDECK_WEB_ROOT` and static/PHP site roots; it does not browse the whole server filesystem, and there is no archive/zip extraction or folder download yet.
@@ -344,7 +344,7 @@ The feature set was cross-checked against [CloudPanel](https://www.cloudpanel.io
 
 ## Project status
 
-VPSDeck 0.23.1 was built and verified on Debian 13:
+VPSDeck 0.24.0 was built and verified on Debian 13:
 
 - `go test ./...` passes across `integrations`, `panel`, `store` and `system`; `go vet` and `gofmt` are clean.
 - The embedded UI was driven in headless Chromium across every page and flow with zero console or network errors, including file-manager create/edit/upload/conflict/rename/delete flows, light/dark themes and a 390×844 mobile viewport.
@@ -352,6 +352,12 @@ VPSDeck 0.23.1 was built and verified on Debian 13:
 - `scripts/install.sh` passed `bash -n` and its download/checksum URLs match the published release assets; it has not been executed end-to-end on a clean VPS from this environment. Run it on a fresh Debian/Ubuntu VPS (or a snapshot) first and report anything it misses.
 
 ## Changelog
+
+### 0.24.0
+
+- **Cloud providers page** (Infrastructure → Cloud providers): connect API tokens for **Hetzner Cloud**, **DigitalOcean**, **Vultr** and **Linode (Akamai)**. Tokens are verified against the provider API before saving, stored server-side, and never returned.
+- Lists each provider's servers with status, region/plan, public IPv4/IPv6 and private IP, plus **Start**, **Stop** and **Reboot** actions mapped to each provider's API (Hetzner poweron/poweroff/reboot, DigitalOcean power_on/power_off/reboot, Vultr start/halt/reboot, Linode boot/shutdown/reboot). Stop/reboot use confirmation dialogs; actions and token changes are audited (`cloud.connect`, `cloud.disconnect`, `cloud.server_action`).
+- APIs: `GET /api/cloud-providers`, `PUT /api/cloud-providers/{provider}` (`token` or `clear_token`), `POST /api/cloud-providers/{provider}/servers/{id}/action`. Includes the 0.23.1 DNS-check private-IP filter fix. Version 0.24.0.
 
 ### 0.23.1
 

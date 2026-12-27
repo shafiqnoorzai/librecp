@@ -257,6 +257,15 @@ func (s *Server) handleLogin(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, http.StatusOK, map[string]any{"two_factor_required": true, "challenge": token})
 		return
 	}
+	if s.requireAdmin2FA() && isAdminRole(user.Role) {
+		token, err := s.issueTwoFactorSetupChallenge(user.ID, req.Remember)
+		if err != nil {
+			s.fail(w, http.StatusInternalServerError, "Could not start two-factor setup.")
+			return
+		}
+		writeJSON(w, http.StatusOK, map[string]any{"two_factor_setup_required": true, "challenge": token})
+		return
+	}
 	csrf, err := s.startSession(w, r, user, req.Remember)
 	if err != nil {
 		s.fail(w, http.StatusInternalServerError, "Could not start a session.")

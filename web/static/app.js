@@ -227,6 +227,11 @@ function renderAuth(mode = "login") {
           renderTwoFactor(data.challenge, payload.remember);
           return;
         }
+        if (data.two_factor_setup_required) {
+          setBusy(submit, false);
+          renderTwoFactorSetup(data.challenge, payload.remember);
+          return;
+        }
         enterSession(data);
       } catch (err) {
         setBusy(submit, false);
@@ -288,6 +293,98 @@ function renderTwoFactor(challenge, remember) {
     }
   });
   setTimeout(() => codeInput.focus(), 60);
+}
+
+async function renderTwoFactorSetup(challenge, remember) {
+  clearTimers();
+  runCleanups();
+  closeAllModals();
+  if (sidebarCleanup) { sidebarCleanup(); sidebarCleanup = null; }
+  document.body.classList.remove("sidebar-open");
+  document.body.style.overflow = "";
+  setDocumentTitle("Set up two-factor authentication");
+  app.innerHTML = `<div class="auth">
+    ${authBrandHTML()}
+    <section class="auth-form-side">
+      <button type="button" class="theme-btn auth-theme" data-auth-theme aria-label="Toggle colour theme">${icon(currentTheme() === "dark" ? "sun" : "moon")}</button>
+      <div class="auth-card">
+        <div class="eyebrow">Two-factor authentication required</div>
+        <h2>Set up two-factor authentication</h2>
+        <p class="auth-lead">Administrator accounts must use two-factor authentication. Scan the QR code with an authenticator app, then confirm the 6-digit code.</p>
+        <div class="form-error" id="tfasetup-error" role="alert"></div>
+        <div id="tfasetup-body"><p class="form-note">Preparing setup…</p></div>
+        <div class="auth-alt"><a href="#" id="tfasetup-back">Back to sign in</a></div>
+      </div>
+    </section>
+  </div>`;
+  app.querySelector(".auth-theme").addEventListener("click", toggleTheme);
+  document.getElementById("tfasetup-back").addEventListener("click", (e) => { e.preventDefault(); renderAuth("login"); });
+  const errEl = document.getElementById("tfasetup-error");
+  const bodyEl = document.getElementById("tfasetup-body");
+  let setup;
+  try {
+    setup = await api("/auth/2fa/setup-challenge", { method: "POST", body: { challenge }, noRedirect: true });
+  } catch (err) {
+    showFormError(errEl, err.message || "Could not start two-factor setup.");
+    return;
+  }
+  bodyEl.innerHTML = `<div class="tfa-setup-top">
+      <div class="tfa-qr-box">${setup.qr_data_url ? `<img class="tfa-qr" src="${esc(setup.qr_data_url)}" alt="Two-factor authentication QR code" width="200" height="200">` : ""}</div>
+      <div>
+        <p class="form-note" style="line-height:1.55;margin:0 0 8px"><strong>1. Scan this QR code</strong> with Google Authenticator, Bitwarden, 1Password, Aegis or another TOTP app.</p>
+        <p class="form-note" style="line-height:1.55;margin:0">No camera? Choose <strong>Enter a setup key</strong> in the app and use the secret below (6 digits, 30 seconds).</p>
+      </div>
+    </div>
+    <div class="creds-box" style="margin:10px 0">
+      <div class="cred-row"><span>Account</span><code>${esc(setup.issuer)}:${esc(setup.account)}</code></div>
+      <div class="cred-row"><span>Secret</span><code>${esc(setup.secret)}</code></div>
+    </div>
+    <form id="tfasetup-form" novalidate>
+      <div class="field"><label for="af-setup-code">2. Enter the 6-digit code shown in the app</label><input class="input mono" id="af-setup-code" inputmode="numeric" maxlength="6" autocomplete="one-time-code" placeholder="123456" spellcheck="false"></div>
+      <button class="btn btn-primary btn-lg btn-block" type="submit" id="tfasetup-submit">${icon("shield")}Enable and sign in</button>
+    </form>`;
+  const form = document.getElementById("tfasetup-form");
+  const submit = document.getElementById("tfasetup-submit");
+  const codeInput = document.getElementById("af-setup-code");
+  setTimeout(() => codeInput.focus(), 60);
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    hideFormError(errEl);
+    const code = codeInput.value.replace(/\s+/g, "");
+    if (!/^\d{6}$/.test(code)) return showFormError(errEl, "Enter the 6-digit code from your authenticator app.");
+    setBusy(submit, true, "Enabling…");
+    try {
+      const data = await api("/auth/2fa/enable-challenge", { method: "POST", body: { challenge, code }, noRedirect: true });
+      showRecoveryCodesScreen(data);
+    } catch (err) {
+      setBusy(submit, false);
+      showFormError(errEl, err.message || "Could not enable two-factor authentication.");
+      codeInput.focus();
+      codeInput.select();
+    }
+  });
+}
+
+function showRecoveryCodesScreen(data) {
+  clearTimers();
+  runCleanups();
+  closeAllModals();
+  setDocumentTitle("Recovery codes");
+  app.innerHTML = `<div class="auth">
+    ${authBrandHTML()}
+    <section class="auth-form-side">
+      <div class="auth-card">
+        <div class="eyebrow">Two-factor authentication enabled</div>
+        <h2>Save your recovery codes</h2>
+        <p class="auth-lead">Each code works once if you lose access to your authenticator app. They will not be shown again.</p>
+        <div class="creds-box" style="margin-bottom:14px">
+          ${(data.recovery_codes || []).map((c, i) => `<div class="cred-row"><span>Recovery code ${i + 1}</span><code>${esc(c)}</code></div>`).join("")}
+        </div>
+        <button class="btn btn-primary btn-lg btn-block" type="button" id="tfasetup-continue">${icon("check")}I saved these codes — continue</button>
+      </div>
+    </section>
+  </div>`;
+  document.getElementById("tfasetup-continue").addEventListener("click", () => enterSession(data));
 }
 
 function enterSession(data) {

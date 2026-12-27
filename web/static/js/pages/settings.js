@@ -125,6 +125,10 @@ export async function render(view) {
             <div class="row wrap" style="margin-top:12px;gap:8px">
               ${tfa.enabled ? `<button type="button" class="btn btn-sm" data-2fa-disable>${icon("shield")}Disable 2FA</button>` : `<button type="button" class="btn btn-sm btn-primary" data-2fa-setup>${icon("lock")}Set up 2FA</button>`}
             </div>
+            ${tfa.is_admin ? `<div class="sec-rule" style="margin-top:14px;gap:10px">
+              <label class="check" style="flex:1"><input type="checkbox" id="tfa-require-admins" ${tfa.required_for_admins ? "checked" : ""}><span class="check-text"><span>Require two-factor authentication for all administrators</span><span class="check-sub">Administrators without 2FA set it up at their next sign-in. Your own account must have 2FA enabled to turn this on.</span></span></label>
+              <button type="button" class="btn btn-sm" data-2fa-require-save>${icon("save")}Save</button>
+            </div>` : ""}
           </div>
         </section>
 
@@ -247,6 +251,16 @@ export async function render(view) {
       if (!btn) return;
       if (btn.matches("[data-2fa-setup]")) await open2FASetup(view);
       if (btn.matches("[data-2fa-disable]")) await open2FADisable(view);
+      if (btn.matches("[data-2fa-require-save]")) {
+        const box = view.querySelector("#tfa-require-admins");
+        setBusy(btn, true, "Saving…");
+        try {
+          const res = await api("/auth/2fa/require", { method: "PUT", body: { required: box.checked } });
+          toast(res.message || "Two-factor policy updated.");
+          await render(view);
+        } catch (ex) { setBusy(btn, false); toast(ex.message, "error"); }
+        return;
+      }
       if (btn.matches("[data-token-create]")) openTokenCreate(view);
       if (btn.matches("[data-token-delete]")) await deleteToken(view, btn.dataset.tokenDelete, btn.dataset.tokenName);
       if (btn.matches("[data-session-revoke]")) await revokeSession(view, btn.dataset.sessionRevoke, btn.dataset.sessionUser);

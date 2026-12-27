@@ -176,6 +176,216 @@ func (s *Server) issueTwoFactorChallenge(userID int64, remember bool) (string, e
 	return token, nil
 }
 
+// requireAdmin2FA reports whether administrators must enroll in two-factor
+// authentication when they sign in.
+func (s *Server) requireAdmin2FA() bool {
+	v, _ := s.store.GetSetting("require_admin_2fa")
+	return v == "1" || strings.EqualFold(v, "true")
+}
+
+func isAdminRole(role string) bool { return role == "" || role == "admin" }
+
+// issueTwoFactorSetupChallenge starts a longer-lived challenge used for the
+// forced enrollment step after a password-only sign-in of an administrator.
+func (s *Server) issueTwoFactorSetupChallenge(userID int64, remember bool) (string, error) {
+	token, err := randomToken(32)
+	if err != nil {
+		return "", err
+	}
+	key := hashToken(token)
+	now := time.Now()
+	s.twofaMu.Lock()
+	if s.twofaChallenges == nil {
+		s.twofaChallenges = map[string]twoFactorChallenge{}
+	}
+	for k, ch := range s.twofaChallenges {
+		if now.After(ch.ExpiresAt) {
+			delete(s.twofaChallenges, k)
+		}
+	}
+	s.twofaChallenges[key] = twoFactorChallenge{UserID: userID, Remember: remember, ExpiresAt: now.Add(15 * time.Minute)}
+	s.twofaMu.Unlock()
+	return token, nil
+}
+
+func (s *Server) peekTwoFactorChallenge(token string) (string, twoFactorChallenge, bool) {
+	key := hashToken(strings.TrimSpace(token))
+	s.twofaMu.Lock()
+	defer s.twofaMu.Unlock()
+	if s.twofaChallenges == nil {
+		return key, twoFactorChallenge{}, false
+	}
+	ch, ok := s.twofaChallenges[key]
+	if !ok || time.Now().After(ch.ExpiresAt) || ch.Attempts >= twoFAMaxTry {
+		delete(s.twofaChallenges, key)
+		return key, twoFactorChallenge{}, false
+	}
+	return key, ch, true
+}
+
+type twoFactorChallengeRequest struct {
+	Challenge string `json:"challenge"`
+	Code      string `json:"code"`
+}
+
+// handleTwoFactorSetupChallenge starts TOTP enrollment for an administrator
+// whose sign-in was paused because two-factor authentication is required.
+func (s *Server) handleTwoFactorSetupChallenge(w http.ResponseWriter, r *http.Request) {
+	ip := clientIP(r)
+	if !s.limiter.allow(ip) {
+		writeError(w, http.StatusTooManyRequests, "Too many attempts. Wait a few minutes and try again.")
+		return
+	}
+	var req twoFactorChallengeRequest
+	if err := decodeJSON(r, &req); err != nil {
+		s.fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	_, ch, ok := s.peekTwoFactorChallenge(req.Challenge)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "Verification expired. Sign in again.")
+		return
+	}
+	user, err := s.store.UserByID(ch.UserID)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not load your account.")
+		return
+	}
+	if user.TOTPEnabled {
+		s.fail(w, http.StatusBadRequest, "Two-factor authentication is already enabled. Sign in again.")
+		return
+	}
+	secret, err := GenerateTOTPSecret()
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not generate a two-factor secret.")
+		return
+	}
+	if err := s.store.SetUserTOTPSecret(user.ID, secret); err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not save the two-factor secret.")
+		return
+	}
+	uri := TwoFactorURI(user.Username, secret)
+	png, err := qrcode.Encode(uri, qrcode.Medium, 256)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not generate the QR code.")
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"secret": secret, "account": user.Username, "issuer": twoFAIssuer, "otpauth_uri": uri,
+		"qr_data_url": "data:image/png;base64," + base64.StdEncoding.EncodeToString(png),
+	})
+}
+
+// handleTwoFactorEnableChallenge confirms the newly enrolled authenticator,
+// enables two-factor authentication and finishes the sign-in.
+func (s *Server) handleTwoFactorEnableChallenge(w http.ResponseWriter, r *http.Request) {
+	ip := clientIP(r)
+	if !s.limiter.allow(ip) {
+		writeError(w, http.StatusTooManyRequests, "Too many attempts. Wait a few minutes and try again.")
+		return
+	}
+	var req twoFactorChallengeRequest
+	if err := decodeJSON(r, &req); err != nil {
+		s.fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	key, ch, ok := s.peekTwoFactorChallenge(req.Challenge)
+	if !ok {
+		writeError(w, http.StatusUnauthorized, "Verification expired. Sign in again.")
+		return
+	}
+	user, err := s.store.UserByID(ch.UserID)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not load your account.")
+		return
+	}
+	if user.TOTPEnabled {
+		s.fail(w, http.StatusBadRequest, "Two-factor authentication is already enabled. Sign in again.")
+		return
+	}
+	if user.TOTPSecret == "" {
+		s.fail(w, http.StatusBadRequest, "Start two-factor setup first.")
+		return
+	}
+	if !VerifyTOTP(user.TOTPSecret, req.Code, time.Now()) {
+		s.twofaMu.Lock()
+		if cur, exists := s.twofaChallenges[key]; exists {
+			cur.Attempts++
+			if cur.Attempts >= twoFAMaxTry {
+				delete(s.twofaChallenges, key)
+			} else {
+				s.twofaChallenges[key] = cur
+			}
+		}
+		s.twofaMu.Unlock()
+		s.fail(w, http.StatusBadRequest, "That code didn't match. Check your authenticator app's time and try again.")
+		return
+	}
+	codes, hashes, err := GenerateRecoveryCodes()
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not generate recovery codes.")
+		return
+	}
+	if err := s.store.EnableUserTOTP(user.ID, user.TOTPSecret, hashes); err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not enable two-factor authentication.")
+		return
+	}
+	s.twofaMu.Lock()
+	delete(s.twofaChallenges, key)
+	s.twofaMu.Unlock()
+	csrf, err := s.startSession(w, r, user, ch.Remember)
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not start a session.")
+		return
+	}
+	s.limiter.reset(ip)
+	_ = s.store.TouchLogin(user.ID)
+	user.LastLoginAt = time.Now().Unix()
+	user.TOTPEnabled = true
+	_ = s.store.AddActivity(store.Activity{UserID: user.ID, Username: user.Username, Action: "auth.2fa", Target: user.Username, Status: "success", Detail: "Two-factor authentication enabled at sign-in", IP: ip})
+	_ = s.store.AddActivity(store.Activity{UserID: user.ID, Username: user.Username, Action: "auth.login", Target: user.Username, Status: "success", Detail: "Signed in after enabling two-factor authentication", IP: ip})
+	writeJSON(w, http.StatusOK, map[string]any{"authenticated": true, "user": &user, "csrf": csrf, "recovery_codes": codes})
+	s.notifyAdminLogin(r, user, "two-factor authentication")
+}
+
+type twoFactorRequirementRequest struct {
+	Required bool `json:"required"`
+}
+
+// handleSetTwoFactorRequirement toggles the "require 2FA for administrators" policy.
+func (s *Server) handleSetTwoFactorRequirement(w http.ResponseWriter, r *http.Request) {
+	if !requireAdmin(w, r) {
+		return
+	}
+	sess := sessionFrom(r)
+	var req twoFactorRequirementRequest
+	if err := decodeJSON(r, &req); err != nil {
+		s.fail(w, http.StatusBadRequest, err.Error())
+		return
+	}
+	if req.Required {
+		user, err := s.store.UserByID(sess.User.ID)
+		if err != nil || !user.TOTPEnabled {
+			s.fail(w, http.StatusBadRequest, "Enable two-factor authentication for your own account before requiring it for all administrators.")
+			return
+		}
+	}
+	val := ""
+	if req.Required {
+		val = "1"
+	}
+	if err := s.store.SetSetting("require_admin_2fa", val); err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not save the two-factor requirement.")
+		return
+	}
+	s.audit(r, "auth.2fa_policy", "administrators", "success", fmt.Sprintf("Two-factor requirement for administrators: %v", req.Required))
+	msg := "Two-factor authentication is no longer required for administrators."
+	if req.Required {
+		msg = "Two-factor authentication is now required for administrators. Administrators without it will set it up at their next sign-in."
+	}
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "required_for_admins": req.Required, "message": msg})
+}
+
 type twoFactorVerifyRequest struct {
 	Challenge string `json:"challenge"`
 	Code      string `json:"code"`
@@ -276,6 +486,7 @@ func (s *Server) handleGetTwoFactor(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]any{
 		"enabled": user.TOTPEnabled, "pending": !user.TOTPEnabled && user.TOTPSecret != "",
 		"recovery_codes_remaining": countRecoveryCodes(user.RecoveryCodes),
+		"required_for_admins":      s.requireAdmin2FA(), "is_admin": isAdminRole(sess.User.Role),
 	})
 }
 

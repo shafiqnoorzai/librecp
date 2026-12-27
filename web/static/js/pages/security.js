@@ -4,6 +4,7 @@ import {
 } from "../ui.js";
 
 let security = null;
+let sshKeys = { path: "", exists: false, keys: [] };
 let viewEl = null;
 
 function badge(ok, yes, no, warn = false) {
@@ -71,6 +72,35 @@ function sshHTML() {
   </section>`;
 }
 
+function sshKeysHTML() {
+  const keys = sshKeys.keys || [];
+  const rows = keys.length ? keys.map((k) => `<div class="sec-rule">
+      <span class="badge badge-teal">${esc(k.type)}</span>
+      <div class="cell-text" style="min-width:0">
+        <span class="cell-title">${esc(k.comment || "SSH key")}</span>
+        <span class="cell-sub mono">${esc(k.fingerprint)}${k.options ? " · options: " + esc(k.options) : ""}</span>
+      </div>
+      <span class="spacer"></span>
+      <button type="button" class="btn btn-sm btn-icon btn-ghost" data-sshkey-del="${esc(k.id)}" data-label="${esc(k.comment || k.fingerprint)}" title="Remove key" aria-label="Remove SSH key" style="color:var(--red)">${icon("trash")}</button>
+    </div>`).join("") : `<p class="form-note">No keys in <code>${esc(sshKeys.path || "~/.ssh/authorized_keys")}</code>.</p>`;
+  return `<section class="panel" id="sec-sshkeys">
+    <div class="panel-head"><div class="panel-title-row"><div class="panel-title">SSH keys</div><div class="panel-sub">Public keys authorized to log in — <code>${esc(sshKeys.path || "")}</code></div></div><span class="badge badge-mono">${keys.length} key${keys.length === 1 ? "" : "s"}</span></div>
+    <div class="panel-body">
+      <div class="form-error" id="sshkey-error" role="alert"></div>
+      <div class="sec-rules">${rows}</div>
+      <div class="field" style="margin-top:12px">
+        <label for="sshkey-new">Add a public key</label>
+        <textarea class="input mono" id="sshkey-new" rows="2" placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA… you@laptop" autocomplete="off" spellcheck="false" style="resize:vertical"></textarea>
+        <div class="hint">Paste the contents of your public key file (for example <code>~/.ssh/id_ed25519.pub</code>). VPSDeck validates it and appends it to <code>authorized_keys</code> with 0600 permissions.</div>
+      </div>
+      <div class="row wrap" style="margin-top:8px;gap:8px">
+        <button type="button" class="btn btn-sm btn-primary" data-sshkey-add>${icon("plus")}Add key</button>
+        <span class="form-note">Keys apply immediately — no sshd reload is needed.</span>
+      </div>
+    </div>
+  </section>`;
+}
+
 function fail2banHTML() {
   const f = security?.fail2ban || {};
   if (!f.installed) {
@@ -112,6 +142,7 @@ function paint() {
   const q = (sel) => viewEl.querySelector(sel);
   q("#sec-firewall-slot").innerHTML = firewallHTML();
   q("#sec-ssh-slot").innerHTML = sshHTML();
+  q("#sec-sshkeys-slot").innerHTML = sshKeysHTML();
   q("#sec-f2b-slot").innerHTML = fail2banHTML();
   q("#sec-updates-slot").innerHTML = updatesHTML();
   const note = q("#sec-dryrun-note");
@@ -119,14 +150,18 @@ function paint() {
 }
 
 async function reload(showToast = false) {
-  security = await api("/security");
+  const [sec, sk] = await Promise.all([api("/security"), api("/security/ssh-keys").catch(() => sshKeys)]);
+  security = sec;
+  if (sk && sk.keys) sshKeys = sk;
   paint();
   if (showToast) toast("Security status refreshed.");
 }
 
 export async function render(view) {
   viewEl = view;
-  security = await api("/security");
+  const [sec, sk] = await Promise.all([api("/security"), api("/security/ssh-keys").catch(() => ({ path: "", exists: false, keys: [] }))]);
+  security = sec;
+  sshKeys = sk || { path: "", exists: false, keys: [] };
   view.innerHTML = `
     <div class="page-head">
       <div><h1>Security</h1><p class="page-sub">Firewall rules, fail2ban jails, SSH hardening and unattended updates in one place.</p></div>
@@ -140,6 +175,7 @@ export async function render(view) {
       </div>
       <div class="stack">
         <div id="sec-ssh-slot"></div>
+        <div id="sec-sshkeys-slot"></div>
         <div id="sec-f2b-slot"></div>
       </div>
     </div>`;
@@ -195,6 +231,33 @@ export async function render(view) {
     if (btn.matches("[data-f2b-unban]")) {
       const jail = btn.dataset.jail, ip = btn.dataset.ip;
       try { const res = await api("/security/fail2ban/unban", { method: "POST", body: { jail, ip } }); toast(res.message || "IP unbanned."); await reload(); } catch (ex) { toast(ex.message, "error"); }
+      return;
+    }
+    if (btn.matches("[data-sshkey-add]")) {
+      const err = view.querySelector("#sshkey-error");
+      hideFormError(err);
+      const ta = view.querySelector("#sshkey-new");
+      const val = ta.value.trim();
+      if (!val) { showFormError(err, "Paste a public key first."); return; }
+      setBusy(btn, true, "Adding…");
+      try {
+        const res = await api("/security/ssh-keys", { method: "POST", body: { public_key: val } });
+        toast(res.message || "SSH key added.");
+        sshKeys = { ...sshKeys, exists: true, keys: res.keys || sshKeys.keys || [] };
+        paint();
+      } catch (ex) { setBusy(btn, false); showFormError(view.querySelector("#sshkey-error"), ex.message); }
+      return;
+    }
+    if (btn.matches("[data-sshkey-del]")) {
+      const id = btn.dataset.sshkeyDel, label = btn.dataset.label || "this key";
+      const ok = await confirmDialog({ title: "Remove SSH key?", message: `Remove <code>${esc(label)}</code> from authorized_keys? Make sure you still have another way to sign in.`, confirmText: "Remove key", danger: true });
+      if (!ok) return;
+      try {
+        const res = await api(`/security/ssh-keys/${encodeURIComponent(id)}`, { method: "DELETE" });
+        toast(res.message || "SSH key removed.");
+        sshKeys = { ...sshKeys, keys: res.keys || [] };
+        paint();
+      } catch (ex) { toast(ex.message, "error"); }
       return;
     }
     if (btn.matches("[data-ssh-save]")) {

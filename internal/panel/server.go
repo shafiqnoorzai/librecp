@@ -190,6 +190,9 @@ func (s *Server) routes() {
 	m.Handle("GET /api/cloud-providers", s.auth(http.HandlerFunc(s.handleListCloudProviders)))
 	m.Handle("PUT /api/cloud-providers/{provider}", s.auth(http.HandlerFunc(s.handleUpdateCloudProvider)))
 	m.Handle("POST /api/cloud-providers/{provider}/servers/{id}/action", s.auth(http.HandlerFunc(s.handleCloudServerAction)))
+	m.Handle("GET /api/cloud-providers/{provider}/options", s.auth(http.HandlerFunc(s.handleCloudProviderOptions)))
+	m.Handle("POST /api/cloud-providers/{provider}/servers", s.auth(http.HandlerFunc(s.handleCloudCreateServer)))
+	m.Handle("DELETE /api/cloud-providers/{provider}/servers/{id}", s.auth(http.HandlerFunc(s.handleCloudDeleteServer)))
 	m.Handle("POST /api/sites/apply", s.auth(http.HandlerFunc(s.handleApplySites)))
 	m.Handle("GET /api/php", s.auth(http.HandlerFunc(s.handlePHPInfo)))
 

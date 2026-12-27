@@ -477,6 +477,8 @@ const ACTION_LABELS = {
   "cloud.connect": "Connected cloud provider",
   "cloud.disconnect": "Disconnected cloud provider",
   "cloud.server_action": "Cloud server action",
+  "cloud.server_create": "Created cloud server",
+  "cloud.server_delete": "Deleted cloud server",
   "auth.2fa": "Two-factor authentication",
   "notifications.update": "Updated alert settings",
   "notifications.test": "Sent test notification",

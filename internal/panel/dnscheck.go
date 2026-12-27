@@ -55,7 +55,7 @@ func serverPublicIPs() []string {
 			continue
 		}
 		ip := ipNet.IP
-		if ip.IsLoopback() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
+		if ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsMulticast() || ip.IsUnspecified() {
 			continue
 		}
 		if ip.To4() != nil {

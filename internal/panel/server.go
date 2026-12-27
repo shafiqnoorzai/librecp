@@ -180,6 +180,7 @@ func (s *Server) routes() {
 	m.Handle("DELETE /api/cloudflare/zones/{zone}/records/{record}", s.auth(http.HandlerFunc(s.handleCloudflareDeleteRecord)))
 	m.Handle("GET /api/cloudflare/zones/{zone}/tls", s.auth(http.HandlerFunc(s.handleCloudflareGetTLS)))
 	m.Handle("PUT /api/cloudflare/zones/{zone}/tls", s.auth(http.HandlerFunc(s.handleCloudflareSetTLS)))
+	m.Handle("POST /api/cloudflare/sync-sites", s.auth(http.HandlerFunc(s.handleCloudflareSyncSites)))
 	m.Handle("GET /api/sites/{id}/git", s.auth(http.HandlerFunc(s.handleGetGitDeploy)))
 	m.Handle("PUT /api/sites/{id}/git", s.auth(http.HandlerFunc(s.handleUpdateGitDeploy)))
 	m.Handle("POST /api/sites/{id}/git/deploy", s.auth(http.HandlerFunc(s.handleDeployGit)))

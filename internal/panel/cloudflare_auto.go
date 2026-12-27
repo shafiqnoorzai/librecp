@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -85,12 +86,18 @@ func firstPublicIPs() (string, string) {
 	return ipv4, ipv6
 }
 
-// syncSiteCloudflareDNS creates/updates A, AAAA and www CNAME records for a
-// site in its matching Cloudflare zone, and deletes records previously managed
-// for the site that are no longer desired (e.g. after a domain change).
+// syncSiteCloudflareDNS syncs records for a site when automation is enabled.
 func (s *Server) syncSiteCloudflareDNS(parent context.Context, site store.Site) (int, error) {
+	return s.syncSiteCloudflareDNSMode(parent, site, false)
+}
+
+// syncSiteCloudflareDNSMode creates/updates A, AAAA and www CNAME records for a
+// site in its matching Cloudflare zone, and deletes records previously managed
+// for the site that are no longer desired (e.g. after a domain change). When
+// force is true it runs even if automatic DNS is disabled (explicit sync).
+func (s *Server) syncSiteCloudflareDNSMode(parent context.Context, site store.Site, force bool) (int, error) {
 	token, _ := s.store.GetSetting(cloudflareTokenKey)
-	if strings.TrimSpace(token) == "" || !s.cloudflareAutoDNSEnabled() {
+	if strings.TrimSpace(token) == "" || (!force && !s.cloudflareAutoDNSEnabled()) {
 		return 0, nil
 	}
 	domain := strings.ToLower(strings.TrimSuffix(strings.TrimSpace(site.Domain), "."))
@@ -195,10 +202,68 @@ func (s *Server) syncSiteCloudflareDNS(parent context.Context, site store.Site) 
 		_ = s.store.DeleteCloudflareDNSRecord(l.ID)
 		touched++
 	}
+	finalErr := ""
 	if len(errs) > 0 {
-		return touched, fmt.Errorf("%s", strings.Join(errs, "; "))
+		finalErr = strings.Join(errs, "; ")
 	}
-	return touched, nil
+	return touched, func() error {
+		if finalErr != "" {
+			return fmt.Errorf("%s", finalErr)
+		}
+		return nil
+	}()
+}
+
+// handleCloudflareSyncSites creates/updates managed DNS records for all
+// existing websites (explicit one-click sync; works even if auto DNS is off).
+func (s *Server) handleCloudflareSyncSites(w http.ResponseWriter, r *http.Request) {
+	token, _ := s.store.GetSetting(cloudflareTokenKey)
+	if strings.TrimSpace(token) == "" {
+		s.fail(w, http.StatusBadRequest, "Cloudflare is not connected. Add an API token first.")
+		return
+	}
+	sites, err := s.store.ListSites()
+	if err != nil {
+		s.fail(w, http.StatusInternalServerError, "Could not load websites.")
+		return
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
+	defer cancel()
+	totalRecords := 0
+	touchedSites := 0
+	failed := 0
+	errs := []string{}
+	for _, site := range sites {
+		n, serr := s.syncSiteCloudflareDNSMode(ctx, site, true)
+		if serr != nil {
+			failed++
+			errs = append(errs, site.Domain+": "+serr.Error())
+			continue
+		}
+		if n > 0 {
+			touchedSites++
+			totalRecords += n
+		}
+	}
+	status := "success"
+	if failed > 0 && touchedSites == 0 {
+		status = "failed"
+	} else if failed > 0 {
+		status = "partial"
+	}
+	detail := fmt.Sprintf("Checked %d websites; synced %d DNS record(s) across %d site(s)", len(sites), totalRecords, touchedSites)
+	if failed > 0 {
+		detail += fmt.Sprintf(", %d failed", failed)
+	}
+	s.audit(r, "cloudflare.dns_sync", "existing websites", status, detail)
+	msg := fmt.Sprintf("Checked %d website(s): %d DNS record(s) synced across %d site(s).", len(sites), totalRecords, touchedSites)
+	if failed > 0 {
+		msg += fmt.Sprintf(" %d site(s) failed.", failed)
+	}
+	writeJSON(w, http.StatusOK, map[string]any{
+		"ok": failed == 0, "checked": len(sites), "synced_sites": touchedSites, "records": totalRecords,
+		"failed": failed, "errors": errs, "message": msg,
+	})
 }
 
 // cleanupSiteCloudflareDNS deletes all Cloudflare records tracked for a site.

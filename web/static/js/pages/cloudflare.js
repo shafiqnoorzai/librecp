@@ -159,13 +159,34 @@ async function loadZone() {
 export async function render(view) {
   viewEl = view;
   data = await api("/cloudflare");
-  view.innerHTML = `<div class="page-head"><div><h1>Cloudflare</h1><p class="page-sub">Manage Cloudflare DNS records and edge TLS/HTTPS settings without leaving the panel.</p></div><div class="page-actions"><button type="button" class="btn" data-cf-refresh>${icon("refresh")}Refresh</button></div></div><div id="cf-root"></div>`;
+  view.innerHTML = `<div class="page-head"><div><h1>Cloudflare</h1><p class="page-sub">Manage Cloudflare DNS records and edge TLS/HTTPS settings without leaving the panel.</p></div><div class="page-actions"><button type="button" class="btn btn-primary" data-cf-sync-sites ${data.configured ? "" : "disabled"}>${icon("refresh")}Sync existing sites</button><button type="button" class="btn" data-cf-refresh>${icon("refresh")}Refresh</button></div></div><div id="cf-root"></div>`;
   paint();
   if (data.configured && !data.error && data.zones?.length) await loadZone();
 
   view.addEventListener("click", async (e) => {
     const btn = e.target.closest("button");
     if (!btn) return;
+    if (btn.matches("[data-cf-sync-sites]")) {
+      if (!data.configured) { toast("Connect Cloudflare first.", "warn"); return; }
+      const ok = await confirmDialog({
+        title: "Sync existing websites to Cloudflare DNS?",
+        message: "VPSDeck will check every existing website and create/update its <strong>A, AAAA and www CNAME</strong> records in the matching Cloudflare zone. Existing matching records are updated in place; previously managed records for changed domains are cleaned up. Runs even if automatic DNS is toggled off.",
+        confirmText: "Sync existing sites",
+      });
+      if (!ok) return;
+      setBusy(btn, true, "Syncing…");
+      try {
+        const res = await api("/cloudflare/sync-sites", { method: "POST", body: {} });
+        toast(res.message || "Existing sites synced.", res.failed ? "warn" : "success");
+        if (res.errors && res.errors.length) toast("DNS sync errors: " + res.errors.slice(0, 3).join("; "), "error");
+        data = await api("/cloudflare");
+        if (data.configured && !data.error && data.zones?.length) await loadZone(); else paint();
+      } catch (ex) {
+        setBusy(btn, false);
+        toast(ex.message || "Could not sync existing sites.", "error");
+      }
+      return;
+    }
     if (btn.matches("[data-cf-refresh]")) {
       setBusy(btn, true, "Refreshing…");
       try { data = await api("/cloudflare"); if (data.configured && !data.error && data.zones?.length) await loadZone(); else paint(); toast("Cloudflare refreshed."); } catch (err) { toast(err.message, "error"); } finally { setBusy(btn, false); }

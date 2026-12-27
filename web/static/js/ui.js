@@ -475,6 +475,7 @@ const ACTION_LABELS = {
   "cloudflare.dns_delete": "Deleted Cloudflare record",
   "cloudflare.tls": "Updated Cloudflare TLS",
   "cloudflare.dns_auto": "Cloudflare auto DNS",
+  "cloudflare.dns_sync": "Synced Cloudflare DNS",
   "remote.create": "Added remote server",
   "remote.update": "Updated remote server",
   "remote.delete": "Removed remote server",

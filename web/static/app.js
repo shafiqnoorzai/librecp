@@ -28,6 +28,7 @@ import * as servers from "./js/pages/servers.js";
 import * as providers from "./js/pages/providers.js";
 import * as activity from "./js/pages/activity.js";
 import * as settings from "./js/pages/settings.js";
+import * as about from "./js/pages/about.js";
 import { initCommandPalette } from "./js/command-palette.js";
 
 const routes = {
@@ -54,13 +55,14 @@ const routes = {
   providers: { title: "Cloud providers", renderer: providers.render },
   activity: { title: "Activity", renderer: activity.render },
   settings: { title: "Settings", renderer: settings.render },
+  about: { title: "About", renderer: about.render },
 };
 
 const navGroups = [
   { label: "Overview", items: [["dashboard", "Overview", "dashboard"]] },
   { label: "Hosting", items: [["websites", "Websites", "globe"], ["certificates", "Certificates", "lock"], ["apps", "App store", "grid"], ["files", "Files", "folder"], ["domains", "Domains", "network"], ["dns", "DNS", "layers"], ["cloudflare", "Cloudflare", "globe"], ["email", "Email", "mail"], ["deliverability", "Deliverability", "send"]] },
   { label: "Infrastructure", items: [["docker", "Docker", "box"], ["databases", "Databases", "database"], ["backups", "Backups", "archive"], ["servers", "Servers", "server"], ["providers", "Cloud providers", "globe"]] },
-  { label: "System", items: [["server", "Server", "server"], ["security", "Security", "shield"], ["logs", "Logs", "terminal"], ["cron", "Cron", "clock"], ["users", "Users", "user"], ["notifications", "Notifications", "bell"], ["activity", "Activity", "activity"], ["settings", "Settings", "sliders"]] },
+  { label: "System", items: [["server", "Server", "server"], ["security", "Security", "shield"], ["logs", "Logs", "terminal"], ["cron", "Cron", "clock"], ["users", "Users", "user"], ["notifications", "Notifications", "bell"], ["activity", "Activity", "activity"], ["settings", "Settings", "sliders"], ["about", "About", "info"]] },
 ];
 
 const app = document.getElementById("app");

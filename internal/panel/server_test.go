@@ -460,3 +460,23 @@ func TestRateLimiterSweepsExpiredKeysAtCapacity(t *testing.T) {
 		t.Fatal("new key was not recorded after sweep")
 	}
 }
+
+func TestRoleChecksFailClosedForBlankRole(t *testing.T) {
+	s := &Server{}
+	r := httptest.NewRequest(http.MethodGet, "/api/dashboard", nil)
+	if allowed, _ := s.roleAllowed(r, ""); allowed {
+		t.Fatal("blank account role must not receive admin access")
+	}
+	if isAdminRole("") {
+		t.Fatal("blank account role must not be treated as administrator for 2FA policy")
+	}
+	sess := &store.Session{User: store.User{Role: ""}}
+	r = r.WithContext(withSession(r.Context(), sess))
+	w := httptest.NewRecorder()
+	if requireAdmin(w, r) {
+		t.Fatal("blank account role must not pass requireAdmin")
+	}
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("requireAdmin status = %d, want 403", w.Code)
+	}
+}

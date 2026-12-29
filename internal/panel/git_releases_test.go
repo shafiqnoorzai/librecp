@@ -135,7 +135,6 @@ func TestGitReleasePrune(t *testing.T) {
 	}
 }
 
-
 func TestGitDeployAPIHidesRepositoryCredentials(t *testing.T) {
 	srv, c, cfg := newFileTestServer(t)
 	root := filepath.Join(cfg.WebRoot, "git-secret.example.com")
@@ -159,5 +158,18 @@ func TestGitDeployAPIHidesRepositoryCredentials(t *testing.T) {
 	internal, err := srv.store.GetGitDeploy(site.ID)
 	if err != nil || internal.RepoURL != repo {
 		t.Fatalf("stored repository URL unavailable to deployer: %q, %v", internal.RepoURL, err)
+	}
+}
+
+
+func TestValidateGitRepoRejectsEmbeddedCredentials(t *testing.T) {
+	if _, err := validateGitRepo("https://deploy-user:deploy-token@example.com/org/private.git"); err == nil {
+		t.Fatal("HTTPS repository URL with embedded credentials should be rejected")
+	}
+	if _, err := validateGitRepo("ssh://git:password@example.com/org/private.git"); err == nil {
+		t.Fatal("SSH repository URL with an embedded password should be rejected")
+	}
+	if got, err := validateGitRepo("git@github.com:org/private.git"); err != nil || got != "git@github.com:org/private.git" {
+		t.Fatalf("SSH deploy-key URL rejected: %q, %v", got, err)
 	}
 }

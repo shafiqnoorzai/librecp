@@ -183,7 +183,7 @@ func (s *Server) requireAdmin2FA() bool {
 	return v == "1" || strings.EqualFold(v, "true")
 }
 
-func isAdminRole(role string) bool { return role == "" || role == "admin" }
+func isAdminRole(role string) bool { return strings.EqualFold(strings.TrimSpace(role), "admin") }
 
 // issueTwoFactorSetupChallenge starts a longer-lived challenge used for the
 // forced enrollment step after a password-only sign-in of an administrator.

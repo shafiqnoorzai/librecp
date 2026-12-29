@@ -165,7 +165,6 @@ func TestGitDeployAPIHidesRepositoryCredentials(t *testing.T) {
 	}
 }
 
-
 func TestValidateGitRepoRejectsEmbeddedCredentials(t *testing.T) {
 	if _, err := validateGitRepo("https://deploy-user:deploy-token@example.com/org/private.git"); err == nil {
 		t.Fatal("HTTPS repository URL with embedded credentials should be rejected")

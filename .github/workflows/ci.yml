@@ -25,6 +25,10 @@ jobs:
         run: go vet ./...
       - name: Test
         run: go test ./...
+      - name: Verify modules
+        run: go mod verify
+      - name: Race test
+        run: go test -race ./...
       - name: Build
         run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/shafiqnoorzai/librecp/internal/config.Version=ci" -o /tmp/librecp ./cmd/librecp
       - name: Smoke test the binary

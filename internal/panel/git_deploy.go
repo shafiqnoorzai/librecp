@@ -81,6 +81,30 @@ func (s *Server) runGit(ctx context.Context, root string, args ...string) (strin
 	return string(out), string(stderr), err
 }
 
+// publicGitDeploy removes embedded URL credentials before a deployment record
+// is returned to a browser or API client.
+func publicGitDeploy(cfg store.GitDeploy) store.GitDeploy {
+	u, err := url.Parse(cfg.RepoURL)
+	if err != nil {
+		cfg.RepoURL = ""
+		return cfg
+	}
+	if u.User != nil {
+		u.User = nil
+		cfg.RepoURL = u.String()
+	}
+	return cfg
+}
+
+func redactGitCredentials(message, repo string) string {
+	safe := publicGitDeploy(store.GitDeploy{RepoURL: repo}).RepoURL
+	message = strings.ReplaceAll(message, repo, safe)
+	if u, err := url.Parse(repo); err == nil && u.User != nil {
+		message = strings.ReplaceAll(message, u.User.String(), "[redacted]")
+	}
+	return message
+}
+
 func (s *Server) handleGetGitDeploy(w http.ResponseWriter, r *http.Request) {
 	site, err := s.gitSite(r)
 	if err != nil {
@@ -96,7 +120,7 @@ func (s *Server) handleGetGitDeploy(w http.ResponseWriter, r *http.Request) {
 	if fi, err := os.Stat(filepath.Join(site.RootPath, ".git")); err == nil && fi.IsDir() {
 		hasGit = true
 	}
-	writeJSON(w, http.StatusOK, map[string]any{"site_id": site.ID, "domain": site.Domain, "root_path": site.RootPath, "has_git": hasGit, "deploy": cfg})
+	writeJSON(w, http.StatusOK, map[string]any{"site_id": site.ID, "domain": site.Domain, "root_path": site.RootPath, "has_git": hasGit, "deploy": publicGitDeploy(cfg)})
 }
 
 type gitConfigRequest struct {
@@ -134,7 +158,7 @@ func (s *Server) handleUpdateGitDeploy(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "site.git_config", site.Domain, "success", "Git repo configured for branch "+branch)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "deploy": cfg, "message": "Git deployment settings saved."})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "deploy": publicGitDeploy(cfg), "message": "Git deployment settings saved."})
 }
 
 func (s *Server) handleDeployGit(w http.ResponseWriter, r *http.Request) {
@@ -171,6 +195,7 @@ func (s *Server) handleDeployGit(w http.ResponseWriter, r *http.Request) {
 		hasGit = true
 	}
 	failDeploy := func(msg string) {
+		msg = redactGitCredentials(msg, repo)
 		cfg.LastStatus = "failed"
 		cfg.LastDetail = msg
 		cfg.LastDeployedAt = time.Now().Unix()
@@ -245,7 +270,7 @@ func (s *Server) handleDeployGit(w http.ResponseWriter, r *http.Request) {
 	cfg.LastDeployedAt = time.Now().Unix()
 	_ = s.store.SaveGitDeploy(cfg)
 	s.audit(r, "site.git_deploy", site.Domain, "success", cfg.LastDetail)
-	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "commit": commit, "release_id": relID, "deploy": cfg, "message": "Deployed from Git: " + cfg.LastDetail})
+	writeJSON(w, http.StatusOK, map[string]any{"ok": true, "commit": commit, "release_id": relID, "deploy": publicGitDeploy(cfg), "message": "Deployed from Git: " + cfg.LastDetail})
 }
 
 func strconvParseID(s string) (int64, error) {

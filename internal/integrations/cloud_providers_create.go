@@ -40,7 +40,7 @@ type CloudCreateRequest struct {
 
 // CloudInitLibreCP returns a cloud-config that installs LibreCP on first boot.
 func CloudInitLibreCP(panelDomain string) string {
-	install := "curl -fsSL https://raw.githubusercontent.com/shafiqnoorzai/librecp/latest/scripts/install.sh -o /tmp/librecp-install.sh && bash /tmp/librecp-install.sh"
+	install := "curl -fsSL https://raw.githubusercontent.com/shafiqnoorzai/librecp/main/scripts/install.sh -o /tmp/librecp-install.sh && bash /tmp/librecp-install.sh"
 	if d := strings.TrimSpace(panelDomain); d != "" {
 		install = "LIBRECP_DOMAIN=" + d + " " + install
 	}

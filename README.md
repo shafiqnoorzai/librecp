@@ -357,6 +357,10 @@ LibreCP 0.45.0 was built and verified on Debian 13:
 
 ## Changelog
 
+### 0.46.1
+
+- Fix the cloud-init installer URL: it pointed at a non-existent `latest` ref on GitHub (`raw.githubusercontent.com/.../librecp/latest/scripts/install.sh` → 404). It now uses `main`, matching the README install command.
+
 ### 0.46.0
 
 - **Renamed VPSDeck → LibreCP.** The project is now LibreCP everywhere: the binary (`librecp`), Go module (`github.com/shafiqnoorzai/librecp`), environment variables (`LIBRECP_*`), install paths (`/var/lib/librecp`, `/etc/librecp`, `/var/www/librecp`), systemd unit (`librecp.service`), Caddy/BIND include directories, session cookie (`librecp_session`), mail container (`librecp-mail`), install script and documentation. Deployments installed under the old `vpsdeck` names need to be reinstalled or migrated before upgrading.

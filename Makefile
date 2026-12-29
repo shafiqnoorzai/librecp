@@ -1,4 +1,4 @@
-VERSION ?= 0.46.0
+VERSION ?= 0.46.1
 BINARY  := bin/librecp
 LDFLAGS := -s -w -X github.com/shafiqnoorzai/librecp/internal/config.Version=$(VERSION)
 

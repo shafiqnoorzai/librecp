@@ -153,3 +153,52 @@ func TestTOTPSecretsEncryptedAtRestAndLegacyMigrated(t *testing.T) {
 		t.Fatalf("ListUsers TOTP decrypt = %+v, %v", list, err)
 	}
 }
+
+
+func TestGitDeployURLsEncryptedAtRestAndMigrated(t *testing.T) {
+	dir := t.TempDir()
+	s, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	site, err := s.CreateSite(Site{Name: "Git secret", Domain: "git-secret.example.com", Type: "static", RootPath: "/tmp/git-secret"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	const repo = "https://deploy-user:deploy-token@example.com/org/private.git"
+	if err := s.SaveGitDeploy(GitDeploy{SiteID: site.ID, RepoURL: repo, Branch: "main"}); err != nil {
+		t.Fatal(err)
+	}
+	var raw string
+	if err := s.db.QueryRow(`SELECT repo_url FROM git_deploys WHERE site_id = ?`, site.ID).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(raw, secretPrefix) || strings.Contains(raw, "deploy-token") {
+		t.Fatalf("Git deployment URL not encrypted at rest: %q", raw)
+	}
+	got, err := s.GetGitDeploy(site.ID)
+	if err != nil || got.RepoURL != repo {
+		t.Fatalf("Git deployment URL decrypt = %q, %v", got.RepoURL, err)
+	}
+	// Simulate a legacy release that stored the repository URL in plaintext.
+	if _, err := s.db.Exec(`UPDATE git_deploys SET repo_url = ? WHERE site_id = ?`, repo, site.ID); err != nil {
+		t.Fatal(err)
+	}
+	s.Close()
+
+	s2, err := Open(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s2.Close()
+	if err := s2.db.QueryRow(`SELECT repo_url FROM git_deploys WHERE site_id = ?`, site.ID).Scan(&raw); err != nil {
+		t.Fatal(err)
+	}
+	if !strings.HasPrefix(raw, secretPrefix) || strings.Contains(raw, "deploy-token") {
+		t.Fatalf("legacy Git deployment URL not migrated: %q", raw)
+	}
+	got, err = s2.GetGitDeploy(site.ID)
+	if err != nil || got.RepoURL != repo {
+		t.Fatalf("migrated Git deployment URL decrypt = %q, %v", got.RepoURL, err)
+	}
+}

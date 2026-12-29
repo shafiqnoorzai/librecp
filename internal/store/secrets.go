@@ -236,5 +236,43 @@ func (s *Store) migrateSecrets() error {
 			return err
 		}
 	}
+
+	// Git repository URLs may contain HTTPS deploy-token credentials. Encrypt
+	// the complete URL because it is needed by Git for subsequent deployments.
+	grows, err := s.db.Query(`SELECT site_id, repo_url FROM git_deploys WHERE repo_url <> ''`)
+	if err != nil {
+		return err
+	}
+	type gitSecret struct {
+		siteID int64
+		v      string
+	}
+	var gitUpdates []gitSecret
+	for grows.Next() {
+		var siteID int64
+		var v string
+		if err := grows.Scan(&siteID, &v); err != nil {
+			grows.Close()
+			return err
+		}
+		if !strings.HasPrefix(v, secretPrefix) {
+			sealed, err := s.sealSecret(v)
+			if err != nil {
+				grows.Close()
+				return fmt.Errorf("encrypt Git deployment URL for site %d: %w", siteID, err)
+			}
+			gitUpdates = append(gitUpdates, gitSecret{siteID, sealed})
+		}
+	}
+	if err := grows.Err(); err != nil {
+		grows.Close()
+		return err
+	}
+	grows.Close()
+	for _, g := range gitUpdates {
+		if _, err := s.db.Exec(`UPDATE git_deploys SET repo_url = ? WHERE site_id = ?`, g.v, g.siteID); err != nil {
+			return err
+		}
+	}
 	return nil
 }

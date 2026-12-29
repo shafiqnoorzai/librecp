@@ -476,24 +476,51 @@ func (s *Server) jsonCreated(w http.ResponseWriter, v any) {
 	writeJSON(w, http.StatusCreated, v)
 }
 
-func clientIP(r *http.Request) string {
-	if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
-		if ip := strings.TrimSpace(strings.Split(xff, ",")[0]); ip != "" {
-			return ip
-		}
+// trustedLocalProxy reports whether the immediate peer is loopback. LibreCP's
+// installer places Caddy on the same host and proxies to 127.0.0.1:8080. Forwarded
+// headers from any other peer are untrusted and must never control rate limits,
+// audit identity, or the Secure cookie attribute.
+func trustedLocalProxy(r *http.Request) bool {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = strings.Trim(r.RemoteAddr, "[]")
 	}
-	if xr := strings.TrimSpace(r.Header.Get("X-Real-IP")); xr != "" {
-		return xr
+	ip := net.ParseIP(host)
+	return ip != nil && ip.IsLoopback()
+}
+
+func clientIP(r *http.Request) string {
+	if trustedLocalProxy(r) {
+		// Use the right-most address: proxies append the address of their
+		// immediate client, whereas the left-most value may be client-supplied.
+		if xff := strings.TrimSpace(r.Header.Get("X-Forwarded-For")); xff != "" {
+			parts := strings.Split(xff, ",")
+			if ip := net.ParseIP(strings.TrimSpace(parts[len(parts)-1])); ip != nil {
+				return ip.String()
+			}
+		}
+		if xr := net.ParseIP(strings.TrimSpace(r.Header.Get("X-Real-IP"))); xr != nil {
+			return xr.String()
+		}
 	}
 	host, _, err := net.SplitHostPort(r.RemoteAddr)
 	if err == nil {
+		if ip := net.ParseIP(host); ip != nil {
+			return ip.String()
+		}
 		return host
+	}
+	if ip := net.ParseIP(strings.Trim(r.RemoteAddr, "[]")); ip != nil {
+		return ip.String()
 	}
 	return r.RemoteAddr
 }
 
 func (s *Server) isHTTPS(r *http.Request) bool {
-	return s.cfg.SecureCookies || r.TLS != nil || strings.EqualFold(r.Header.Get("X-Forwarded-Proto"), "https")
+	if s.cfg.SecureCookies || r.TLS != nil {
+		return true
+	}
+	return trustedLocalProxy(r) && strings.EqualFold(strings.TrimSpace(r.Header.Get("X-Forwarded-Proto")), "https")
 }
 
 func hashToken(token string) string {

@@ -432,7 +432,6 @@ func TestIsHTTPSAcceptsForwardedProtoFromLocalProxy(t *testing.T) {
 	}
 }
 
-
 func TestRateLimiterBoundsUniqueKeys(t *testing.T) {
 	l := newRateLimiter(2, time.Minute)
 	l.maxKeys = 2

@@ -27,6 +27,49 @@ type fileRootView struct {
 // website root plus every static/PHP site's document root. Proxy sites have no
 // files to manage. Roots outside LIBRECP_WEB_ROOT are only exposed when
 // LIBRECP_ALLOW_EXTERNAL_ROOTS is enabled (the same rule used for sites).
+
+func resolvedPathWithin(candidate, base string) bool {
+	resolvedBase, err := resolveExistingPath(base)
+	if err != nil {
+		return false
+	}
+	resolvedCandidate, err := resolveExistingPath(candidate)
+	if err != nil {
+		return false
+	}
+	return pathWithin(resolvedCandidate, resolvedBase)
+}
+
+// resolveExistingPath resolves symlinks in the longest existing prefix and
+// appends any missing suffix. This lets fileRoots validate sites whose document
+// root has not been created yet without overlooking symlinked parent folders.
+func resolveExistingPath(path string) (string, error) {
+	abs, err := filepath.Abs(path)
+	if err != nil {
+		return "", err
+	}
+	current := filepath.Clean(abs)
+	var missing []string
+	for {
+		resolved, err := filepath.EvalSymlinks(current)
+		if err == nil {
+			for i := len(missing) - 1; i >= 0; i-- {
+				resolved = filepath.Join(resolved, missing[i])
+			}
+			return filepath.Clean(resolved), nil
+		}
+		if !os.IsNotExist(err) {
+			return "", err
+		}
+		parent := filepath.Dir(current)
+		if parent == current {
+			return "", err
+		}
+		missing = append(missing, filepath.Base(current))
+		current = parent
+	}
+}
+
 func (s *Server) fileRoots() ([]fileRootView, map[string]string, error) {
 	sites, err := s.store.ListSites()
 	if err != nil {
@@ -47,7 +90,9 @@ func (s *Server) fileRoots() ([]fileRootView, map[string]string, error) {
 		if !filepath.IsAbs(root) {
 			continue
 		}
-		if !s.cfg.AllowExternalDir && !pathWithin(root, base) {
+		if !s.cfg.AllowExternalDir && (!pathWithin(root, base) || !resolvedPathWithin(root, base)) {
+			// Lexical containment is not enough: a site root (or one of its
+			// existing parents) may be a symlink to a directory outside WebRoot.
 			continue
 		}
 		if seen[root] {

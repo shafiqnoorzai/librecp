@@ -7,12 +7,20 @@ import (
 
 func (s *Store) GetGitDeploy(siteID int64) (GitDeploy, error) {
 	x := GitDeploy{SiteID: siteID, Branch: "main"}
+	var storedURL string
 	err := s.db.QueryRow(`SELECT repo_url,branch,last_commit,last_status,last_detail,last_deployed_at,updated_at FROM git_deploys WHERE site_id = ?`, siteID).
-		Scan(&x.RepoURL, &x.Branch, &x.LastCommit, &x.LastStatus, &x.LastDetail, &x.LastDeployedAt, &x.UpdatedAt)
+		Scan(&storedURL, &x.Branch, &x.LastCommit, &x.LastStatus, &x.LastDetail, &x.LastDeployedAt, &x.UpdatedAt)
 	if err == sql.ErrNoRows {
 		return x, nil
 	}
-	return x, err
+	if err != nil {
+		return x, err
+	}
+	x.RepoURL, err = s.openSecret(storedURL)
+	if err != nil {
+		return GitDeploy{}, fmt.Errorf("decrypt Git deployment repository URL: %w", err)
+	}
+	return x, nil
 }
 
 func (s *Store) SaveGitDeploy(x GitDeploy) error {
@@ -20,11 +28,15 @@ func (s *Store) SaveGitDeploy(x GitDeploy) error {
 	if x.UpdatedAt == 0 {
 		x.UpdatedAt = ts
 	}
-	_, err := s.db.Exec(`INSERT INTO git_deploys(site_id,repo_url,branch,last_commit,last_status,last_detail,last_deployed_at,updated_at)
+	storedURL, err := s.sealSecret(x.RepoURL)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`INSERT INTO git_deploys(site_id,repo_url,branch,last_commit,last_status,last_detail,last_deployed_at,updated_at)
 		VALUES(?,?,?,?,?,?,?,?)
 		ON CONFLICT(site_id) DO UPDATE SET repo_url=excluded.repo_url, branch=excluded.branch, last_commit=excluded.last_commit,
 			last_status=excluded.last_status, last_detail=excluded.last_detail, last_deployed_at=excluded.last_deployed_at, updated_at=excluded.updated_at`,
-		x.SiteID, x.RepoURL, x.Branch, x.LastCommit, x.LastStatus, x.LastDetail, x.LastDeployedAt, ts)
+		x.SiteID, storedURL, x.Branch, x.LastCommit, x.LastStatus, x.LastDetail, x.LastDeployedAt, ts)
 	return err
 }
 

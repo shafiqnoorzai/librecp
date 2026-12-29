@@ -70,6 +70,7 @@ func TestListAndReadText(t *testing.T) {
 	mustWrite(t, filepath.Join(root, "big.txt"), strings.Repeat("a", MaxEditableSize+10), 0o644)
 	mustWrite(t, filepath.Join(root, "notes.md"), "# Notes\n", 0o600)
 	mustWrite(t, filepath.Join(root, ".env"), "APP_ENV=production\n", 0o640)
+	mustWrite(t, filepath.Join(root, ".git", "config"), "[remote \"origin\"]\n\turl = https://user:secret@example.com/repo.git\n", 0o600)
 	outside := t.TempDir()
 	mustWrite(t, filepath.Join(outside, "secret.txt"), "top secret", 0o600)
 	if err := os.Symlink(outside, filepath.Join(root, "escape")); err != nil {
@@ -84,7 +85,13 @@ func TestListAndReadText(t *testing.T) {
 		t.Fatalf("List root: exists=%v err=%v", exists, err)
 	}
 	if len(entries) != 8 {
-		t.Fatalf("expected 8 entries, got %d: %+v", len(entries), entries)
+		t.Fatalf("expected 8 entries (excluding .git), got %d: %+v", len(entries), entries)
+	}
+	if _, _, err := fm.ReadText(root, ".git/config"); !errors.Is(err, ErrInvalidPath) {
+		t.Errorf("file manager should deny .git/config, got %v", err)
+	}
+	if _, err := CleanRelPath("assets/.GIT/config"); !errors.Is(err, ErrInvalidPath) {
+		t.Errorf("file manager should deny case-insensitive .git paths, got %v", err)
 	}
 	if entries[0].Type != "dir" || entries[0].Name != "assets" || entries[0].Path != "assets" || entries[0].Mode != "0755" {
 		t.Errorf("directories should sort first: %+v", entries[0])

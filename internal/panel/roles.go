@@ -97,6 +97,19 @@ func tokenScopeAllowed(r *http.Request, scopes []string) (bool, string) {
 	return false, "This API token's permissions do not allow " + method + " " + path + ". Create a token with the required scope (read, sites, backups or cloud)."
 }
 
+func viewerRestrictedReadPath(path string) bool {
+	switch {
+	case strings.HasPrefix(path, "/api/files") && path != "/api/files/roots",
+		strings.HasPrefix(path, "/api/backups"),
+		strings.HasPrefix(path, "/api/cron"),
+		strings.HasPrefix(path, "/api/logs"),
+		strings.HasPrefix(path, "/api/docker/"):
+		return true
+	default:
+		return false
+	}
+}
+
 func selfServicePath(path string) bool {
 	switch {
 	case path == "/api/auth/logout", path == "/api/auth/password", path == "/api/auth/profile":
@@ -118,7 +131,7 @@ func selfServicePath(path string) bool {
 func (s *Server) roleAllowed(r *http.Request, role string) (bool, string) {
 	role = strings.ToLower(strings.TrimSpace(role))
 	if role == "" {
-		role = "admin"
+		return false, "Unknown account role."
 	}
 	method := r.Method
 	safe := method == http.MethodGet || method == http.MethodHead || method == http.MethodOptions
@@ -130,6 +143,9 @@ func (s *Server) roleAllowed(r *http.Request, role string) (bool, string) {
 	case "admin":
 		return true, ""
 	case "viewer":
+		if safe && viewerRestrictedReadPath(path) {
+			return false, "Viewer accounts cannot access sensitive files, backups, logs, cron jobs or Docker details."
+		}
 		if safe || selfServicePath(path) {
 			return true, ""
 		}
@@ -158,7 +174,7 @@ func (s *Server) roleAllowed(r *http.Request, role string) (bool, string) {
 // requireAdmin is a convenience for handlers where middleware alone is not enough.
 func requireAdmin(w http.ResponseWriter, r *http.Request) bool {
 	sess := sessionFrom(r)
-	if sess == nil || (sess.User.Role != "admin" && sess.User.Role != "") {
+	if sess == nil || !strings.EqualFold(strings.TrimSpace(sess.User.Role), "admin") {
 		writeError(w, http.StatusForbidden, "Administrator access is required.")
 		return false
 	}

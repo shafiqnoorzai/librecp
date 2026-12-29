@@ -11,7 +11,7 @@ func (s *Store) ListUsers() ([]User, error) {
 	defer rows.Close()
 	out := []User{}
 	for rows.Next() {
-		u, err := scanUser(rows)
+		u, err := s.scanUser(rows)
 		if err != nil {
 			return nil, err
 		}

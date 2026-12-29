@@ -197,5 +197,82 @@ func (s *Store) migrateSecrets() error {
 			return err
 		}
 	}
+
+	// Encrypt legacy plaintext authenticator secrets. They are needed to verify
+	// TOTP codes, so keep them recoverable with the same local master key used
+	// for other panel credentials.
+	urows, err := s.db.Query(`SELECT id, totp_secret FROM users WHERE totp_secret <> ''`)
+	if err != nil {
+		return err
+	}
+	type userSecret struct {
+		id int64
+		v  string
+	}
+	var userUpdates []userSecret
+	for urows.Next() {
+		var id int64
+		var v string
+		if err := urows.Scan(&id, &v); err != nil {
+			urows.Close()
+			return err
+		}
+		if !strings.HasPrefix(v, secretPrefix) {
+			sealed, err := s.sealSecret(v)
+			if err != nil {
+				urows.Close()
+				return fmt.Errorf("encrypt user TOTP secret for user %d: %w", id, err)
+			}
+			userUpdates = append(userUpdates, userSecret{id, sealed})
+		}
+	}
+	if err := urows.Err(); err != nil {
+		urows.Close()
+		return err
+	}
+	urows.Close()
+	for _, u := range userUpdates {
+		if _, err := s.db.Exec(`UPDATE users SET totp_secret = ? WHERE id = ?`, u.v, u.id); err != nil {
+			return err
+		}
+	}
+
+	// Git repository URLs may contain HTTPS deploy-token credentials. Encrypt
+	// the complete URL because it is needed by Git for subsequent deployments.
+	grows, err := s.db.Query(`SELECT site_id, repo_url FROM git_deploys WHERE repo_url <> ''`)
+	if err != nil {
+		return err
+	}
+	type gitSecret struct {
+		siteID int64
+		v      string
+	}
+	var gitUpdates []gitSecret
+	for grows.Next() {
+		var siteID int64
+		var v string
+		if err := grows.Scan(&siteID, &v); err != nil {
+			grows.Close()
+			return err
+		}
+		if !strings.HasPrefix(v, secretPrefix) {
+			sealed, err := s.sealSecret(v)
+			if err != nil {
+				grows.Close()
+				return fmt.Errorf("encrypt Git deployment URL for site %d: %w", siteID, err)
+			}
+			gitUpdates = append(gitUpdates, gitSecret{siteID, sealed})
+		}
+	}
+	if err := grows.Err(); err != nil {
+		grows.Close()
+		return err
+	}
+	grows.Close()
+	for _, g := range gitUpdates {
+		if _, err := s.db.Exec(`UPDATE git_deploys SET repo_url = ? WHERE site_id = ?`, g.v, g.siteID); err != nil {
+			return err
+		}
+	}
 	return nil
 }

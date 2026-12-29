@@ -115,6 +115,9 @@ func CleanRelPath(rel string) (string, error) {
 		if p == ".." {
 			return "", fmt.Errorf("%w: '..' is not allowed", ErrInvalidPath)
 		}
+		if strings.EqualFold(p, ".git") {
+			return "", fmt.Errorf("%w: Git metadata is not accessible through the file manager", ErrInvalidPath)
+		}
 		for _, r := range p {
 			if r < 0x20 || r == 0x7f {
 				return "", fmt.Errorf("%w: path contains control characters", ErrInvalidPath)
@@ -306,6 +309,11 @@ func (fm *FileManager) List(rootAbs, rel string) (entries []FileEntry, exists bo
 		return nil, false, err
 	}
 	for _, de := range dirEntries {
+		// Git metadata can contain private repository URLs and credentials.
+		// Keep it out of the file manager listing as well as path-based access.
+		if strings.EqualFold(de.Name(), ".git") {
+			continue
+		}
 		info, ierr := de.Info() // Lstat semantics for ReadDir entries
 		if ierr != nil {
 			continue

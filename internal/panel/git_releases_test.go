@@ -134,3 +134,51 @@ func TestGitReleasePrune(t *testing.T) {
 		t.Errorf("expected %d archives on disk after prune, got %d", gitReleaseKeep, len(entries))
 	}
 }
+
+func TestGitDeployAPIHidesRepositoryCredentials(t *testing.T) {
+	srv, c, cfg := newFileTestServer(t)
+	root := filepath.Join(cfg.WebRoot, "git-secret.example.com")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	site, err := srv.store.CreateSite(store.Site{Name: "Git Secret", Domain: "git-secret.example.com", Type: "static", RootPath: root, TLSMode: "auto", Status: "active"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strconv.FormatInt(site.ID, 10)
+	const legacyRepo = "https://deploy-user:deploy-token@example.com/org/private.git"
+	if err := srv.store.SaveGitDeploy(store.GitDeploy{SiteID: site.ID, RepoURL: legacyRepo, Branch: "main"}); err != nil {
+		t.Fatal(err)
+	}
+	loaded := c.expect("GET", "/api/sites/"+id+"/git", nil, 200)
+	if got := m(loaded["deploy"])["repo_url"]; got != "https://example.com/org/private.git" {
+		t.Fatalf("get response exposed or mangled legacy repository credentials: %v", got)
+	}
+	internal, err := srv.store.GetGitDeploy(site.ID)
+	if err != nil || internal.RepoURL != legacyRepo {
+		t.Fatalf("legacy repository URL was not preserved internally: %q, %v", internal.RepoURL, err)
+	}
+	c.expect("PUT", "/api/sites/"+id+"/git", map[string]any{"repo_url": legacyRepo, "branch": "main"}, 400)
+	updated := c.expect("PUT", "/api/sites/"+id+"/git", map[string]any{"repo_url": "https://github.com/example/private.git", "branch": "main"}, 200)
+	if got := m(updated["deploy"])["repo_url"]; got != "https://github.com/example/private.git" {
+		t.Fatalf("safe repository URL response wrong: %v", got)
+	}
+}
+
+func TestValidateGitRepoRejectsEmbeddedCredentials(t *testing.T) {
+	if _, err := validateGitRepo("https://deploy-user:deploy-token@example.com/org/private.git"); err == nil {
+		t.Fatal("HTTPS repository URL with embedded credentials should be rejected")
+	}
+	if _, err := validateGitRepo("ssh://git:password@example.com/org/private.git"); err == nil {
+		t.Fatal("SSH repository URL with an embedded password should be rejected")
+	}
+	if _, err := validateGitRepo("https://github.com/org/private.git?access_token=secret"); err == nil {
+		t.Fatal("repository URL with a query string should be rejected")
+	}
+	if got := publicGitDeploy(store.GitDeploy{RepoURL: "https://github.com/org/private.git?access_token=secret"}).RepoURL; got != "https://github.com/org/private.git" {
+		t.Fatalf("legacy repository query credentials were not redacted: %q", got)
+	}
+	if got, err := validateGitRepo("git@github.com:org/private.git"); err != nil || got != "git@github.com:org/private.git" {
+		t.Fatalf("SSH deploy-key URL rejected: %q, %v", got, err)
+	}
+}

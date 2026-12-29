@@ -404,20 +404,29 @@ func (s *Store) CreateUser(username, email, name, hash string) (User, error) {
 	return User{ID: id, Username: username, Email: email, Name: name, Role: "admin", CreatedAt: ts}, nil
 }
 
-func scanUser(row interface{ Scan(...any) error }) (User, error) {
+func (s *Store) scanUser(row interface{ Scan(...any) error }) (User, error) {
 	var u User
 	var totpEnabled int
 	err := row.Scan(&u.ID, &u.Username, &u.Email, &u.Name, &u.PasswordHash, &u.Role, &u.CreatedAt, &u.LastLoginAt, &u.TOTPSecret, &totpEnabled, &u.RecoveryCodes)
+	if err != nil {
+		return u, err
+	}
 	u.TOTPEnabled = totpEnabled != 0
-	return u, err
+	if u.TOTPSecret != "" {
+		u.TOTPSecret, err = s.openSecret(u.TOTPSecret)
+		if err != nil {
+			return User{}, fmt.Errorf("decrypt user TOTP secret: %w", err)
+		}
+	}
+	return u, nil
 }
 
 func (s *Store) UserByUsername(username string) (User, error) {
-	return scanUser(s.db.QueryRow(`SELECT id,username,email,name,password_hash,role,created_at,last_login_at,totp_secret,totp_enabled,recovery_codes FROM users WHERE username = ? COLLATE NOCASE`, username))
+	return s.scanUser(s.db.QueryRow(`SELECT id,username,email,name,password_hash,role,created_at,last_login_at,totp_secret,totp_enabled,recovery_codes FROM users WHERE username = ? COLLATE NOCASE`, username))
 }
 
 func (s *Store) UserByID(id int64) (User, error) {
-	return scanUser(s.db.QueryRow(`SELECT id,username,email,name,password_hash,role,created_at,last_login_at,totp_secret,totp_enabled,recovery_codes FROM users WHERE id = ?`, id))
+	return s.scanUser(s.db.QueryRow(`SELECT id,username,email,name,password_hash,role,created_at,last_login_at,totp_secret,totp_enabled,recovery_codes FROM users WHERE id = ?`, id))
 }
 
 func (s *Store) TouchLogin(id int64) error {
@@ -452,8 +461,17 @@ func (s *Store) SessionByHash(hash string) (Session, error) {
 		Scan(&sess.TokenHash, &sess.UserID, &sess.CSRFToken, &sess.IP, &sess.UserAgent, &sess.CreatedAt, &sess.ExpiresAt,
 			&sess.User.ID, &sess.User.Username, &sess.User.Email, &sess.User.Name, &sess.User.PasswordHash, &sess.User.Role, &sess.User.CreatedAt, &sess.User.LastLoginAt,
 			&sess.User.TOTPSecret, &totpEnabled, &sess.User.RecoveryCodes)
+	if err != nil {
+		return sess, err
+	}
 	sess.User.TOTPEnabled = totpEnabled != 0
-	return sess, err
+	if sess.User.TOTPSecret != "" {
+		sess.User.TOTPSecret, err = s.openSecret(sess.User.TOTPSecret)
+		if err != nil {
+			return Session{}, fmt.Errorf("decrypt session user TOTP secret: %w", err)
+		}
+	}
+	return sess, nil
 }
 
 func (s *Store) DeleteSession(hash string) error {

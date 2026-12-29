@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/shafiqnoorzai/librecp/internal/config"
 	"github.com/shafiqnoorzai/librecp/internal/store"
@@ -389,5 +390,120 @@ func TestRateLimiterAndHelpers(t *testing.T) {
 	}
 	if got := clientIP(httptest.NewRequest("GET", "/", nil)); got == "" {
 		t.Error("clientIP returned empty")
+	}
+}
+
+func TestClientIPIgnoresForwardedHeadersFromUntrustedPeer(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "198.51.100.25:4321"
+	r.Header.Set("X-Forwarded-For", "203.0.113.77")
+	r.Header.Set("X-Real-IP", "203.0.113.88")
+	if got := clientIP(r); got != "198.51.100.25" {
+		t.Fatalf("clientIP() = %q, want immediate peer IP", got)
+	}
+}
+
+func TestClientIPUsesRightmostValidAddressFromLocalProxy(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "127.0.0.1:8080"
+	r.Header.Set("X-Forwarded-For", "192.0.2.123, 198.51.100.44")
+	if got := clientIP(r); got != "198.51.100.44" {
+		t.Fatalf("clientIP() = %q, want right-most forwarded address", got)
+	}
+}
+
+func TestIsHTTPSIgnoresForwardedProtoFromUntrustedPeer(t *testing.T) {
+	s := &Server{}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "198.51.100.25:4321"
+	r.Header.Set("X-Forwarded-Proto", "https")
+	if s.isHTTPS(r) {
+		t.Fatal("isHTTPS() trusted X-Forwarded-Proto from an untrusted peer")
+	}
+}
+
+func TestIsHTTPSAcceptsForwardedProtoFromLocalProxy(t *testing.T) {
+	s := &Server{}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "127.0.0.1:8080"
+	r.Header.Set("X-Forwarded-Proto", "https")
+	if !s.isHTTPS(r) {
+		t.Fatal("isHTTPS() did not trust HTTPS forwarded by local proxy")
+	}
+}
+
+func TestRateLimiterBoundsUniqueKeys(t *testing.T) {
+	l := newRateLimiter(2, time.Minute)
+	l.maxKeys = 2
+	if !l.allow("one") || !l.allow("two") {
+		t.Fatal("initial rate-limit keys should be accepted")
+	}
+	if l.allow("three") {
+		t.Fatal("new key should be rejected when the key cap is reached")
+	}
+	if len(l.hits) != 2 {
+		t.Fatalf("rate limiter retained %d keys, want 2", len(l.hits))
+	}
+}
+
+func TestRateLimiterSweepsExpiredKeysAtCapacity(t *testing.T) {
+	l := newRateLimiter(2, time.Minute)
+	l.maxKeys = 1
+	l.hits["expired"] = []time.Time{time.Unix(1, 0)}
+	if !l.allow("new") {
+		t.Fatal("new key should be accepted after expired keys are swept")
+	}
+	if len(l.hits) != 1 {
+		t.Fatalf("rate limiter retained %d keys, want 1", len(l.hits))
+	}
+	if _, ok := l.hits["new"]; !ok {
+		t.Fatal("new key was not recorded after sweep")
+	}
+}
+
+func TestRoleChecksFailClosedForBlankRole(t *testing.T) {
+	s := &Server{}
+	r := httptest.NewRequest(http.MethodGet, "/api/dashboard", nil)
+	if allowed, _ := s.roleAllowed(r, ""); allowed {
+		t.Fatal("blank account role must not receive admin access")
+	}
+	if isAdminRole("") {
+		t.Fatal("blank account role must not be treated as administrator for 2FA policy")
+	}
+	sess := &store.Session{User: store.User{Role: ""}}
+	r = r.WithContext(withSession(r.Context(), sess))
+	w := httptest.NewRecorder()
+	if requireAdmin(w, r) {
+		t.Fatal("blank account role must not pass requireAdmin")
+	}
+	if w.Code != http.StatusForbidden {
+		t.Fatalf("requireAdmin status = %d, want 403", w.Code)
+	}
+}
+
+func TestViewerCannotReadWebsiteFilesOrBackups(t *testing.T) {
+	s := &Server{}
+	for _, path := range []string{
+		"/api/files",
+		"/api/files/read?root=base&path=.env",
+		"/api/files/download?root=base&path=private.pem",
+		"/api/backups",
+		"/api/backups/12/download",
+		"/api/docker/containers/abc",
+		"/api/docker/containers/abc/logs",
+		"/api/docker/compose/site",
+		"/api/cron",
+		"/api/logs",
+	} {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		if allowed, _ := s.roleAllowed(r, "viewer"); allowed {
+			t.Errorf("viewer should not access sensitive read endpoint %s", path)
+		}
+	}
+	for _, path := range []string{"/api/dashboard", "/api/sites", "/api/activity", "/api/docker", "/api/files/roots"} {
+		r := httptest.NewRequest(http.MethodGet, path, nil)
+		if allowed, _ := s.roleAllowed(r, "viewer"); !allowed {
+			t.Errorf("viewer should retain read access to %s", path)
+		}
 	}
 }

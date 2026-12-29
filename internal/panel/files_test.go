@@ -318,3 +318,31 @@ func TestFileManagerAPI(t *testing.T) {
 		t.Error("audit log leaked file contents")
 	}
 }
+func TestResolvedPathWithinRejectsSymlinkEscapes(t *testing.T) {
+	base := t.TempDir()
+	outside := t.TempDir()
+	inside := filepath.Join(base, "inside")
+	if err := os.MkdirAll(inside, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	outsideLink := filepath.Join(base, "outside-link")
+	if err := os.Symlink(outside, outsideLink); err != nil {
+		t.Fatal(err)
+	}
+	if resolvedPathWithin(outsideLink, base) {
+		t.Fatal("symlink to an external directory must not be considered inside WebRoot")
+	}
+	if resolvedPathWithin(filepath.Join(outsideLink, "not-created-yet"), base) {
+		t.Fatal("missing child below an external symlink must not be considered inside WebRoot")
+	}
+	insideLink := filepath.Join(base, "inside-link")
+	if err := os.Symlink(inside, insideLink); err != nil {
+		t.Fatal(err)
+	}
+	if !resolvedPathWithin(insideLink, base) {
+		t.Fatal("symlink that resolves within WebRoot should remain allowed")
+	}
+	if !resolvedPathWithin(filepath.Join(inside, "new-site"), base) {
+		t.Fatal("nonexistent site below a real in-root parent should remain allowed")
+	}
+}

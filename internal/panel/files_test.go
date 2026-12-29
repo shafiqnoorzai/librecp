@@ -319,7 +319,6 @@ func TestFileManagerAPI(t *testing.T) {
 	}
 }
 
-
 func TestResolvedPathWithinRejectsSymlinkEscapes(t *testing.T) {
 	base := t.TempDir()
 	outside := t.TempDir()

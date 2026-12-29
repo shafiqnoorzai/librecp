@@ -197,5 +197,44 @@ func (s *Store) migrateSecrets() error {
 			return err
 		}
 	}
+
+	// Encrypt legacy plaintext authenticator secrets. They are needed to verify
+	// TOTP codes, so keep them recoverable with the same local master key used
+	// for other panel credentials.
+	urows, err := s.db.Query(`SELECT id, totp_secret FROM users WHERE totp_secret <> ''`)
+	if err != nil {
+		return err
+	}
+	type userSecret struct {
+		id int64
+		v  string
+	}
+	var userUpdates []userSecret
+	for urows.Next() {
+		var id int64
+		var v string
+		if err := urows.Scan(&id, &v); err != nil {
+			urows.Close()
+			return err
+		}
+		if !strings.HasPrefix(v, secretPrefix) {
+			sealed, err := s.sealSecret(v)
+			if err != nil {
+				urows.Close()
+				return fmt.Errorf("encrypt user TOTP secret for user %d: %w", id, err)
+			}
+			userUpdates = append(userUpdates, userSecret{id, sealed})
+		}
+	}
+	if err := urows.Err(); err != nil {
+		urows.Close()
+		return err
+	}
+	urows.Close()
+	for _, u := range userUpdates {
+		if _, err := s.db.Exec(`UPDATE users SET totp_secret = ? WHERE id = ?`, u.v, u.id); err != nil {
+			return err
+		}
+	}
 	return nil
 }

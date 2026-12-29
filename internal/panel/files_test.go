@@ -318,7 +318,6 @@ func TestFileManagerAPI(t *testing.T) {
 		t.Error("audit log leaked file contents")
 	}
 }
-
 func TestResolvedPathWithinRejectsSymlinkEscapes(t *testing.T) {
 	base := t.TempDir()
 	outside := t.TempDir()

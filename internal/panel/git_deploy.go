@@ -35,6 +35,9 @@ func validateGitRepo(repo string) (string, error) {
 	// Never put HTTP deploy tokens in remote URLs: Git persists the origin URL
 	// in .git/config, which lives inside the website document root. Use an SSH
 	// deploy key for private repositories instead.
+	if u.RawQuery != "" || u.Fragment != "" {
+		return "", errors.New("repository URLs must not contain query parameters or fragments")
+	}
 	if (u.Scheme == "https" || u.Scheme == "http") && u.User != nil {
 		return "", errors.New("do not embed credentials in repository URLs; configure an SSH deploy key for private repositories")
 	}
@@ -96,8 +99,12 @@ func publicGitDeploy(cfg store.GitDeploy) store.GitDeploy {
 	}
 	if u.User != nil {
 		u.User = nil
-		cfg.RepoURL = u.String()
 	}
+	// Query strings and fragments are not part of a supported Git remote
+	// configuration and may contain credentials in legacy records.
+	u.RawQuery = ""
+	u.Fragment = ""
+	cfg.RepoURL = u.String()
 	return cfg
 }
 

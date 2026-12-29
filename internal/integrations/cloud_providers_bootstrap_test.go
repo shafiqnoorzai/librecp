@@ -25,19 +25,19 @@ func TestCloudAddSSHKeyAndBootstrapUserData(t *testing.T) {
 	}
 	fixtures := []fixture{
 		{
-			provider: "hetzner", env: "VPSDECK_HETZNER_API_URL",
+			provider: "hetzner", env: "LIBRECP_HETZNER_API_URL",
 			keyPath: "/ssh_keys", keyResp: `{"ssh_key":{"id":77,"name":"laptop"}}`, wantID: "77",
 			createPath: "/servers", createResp: `{"server":{"id":1,"name":"n1","status":"initializing","public_net":{"ipv4":{"ip":"203.0.113.9"},"ipv6":{"ip":""}}}}`, image: "i1",
 			userData: func(body map[string]any) string { s, _ := body["user_data"].(string); return s },
 		},
 		{
-			provider: "digitalocean", env: "VPSDECK_DIGITALOCEAN_API_URL",
+			provider: "digitalocean", env: "LIBRECP_DIGITALOCEAN_API_URL",
 			keyPath: "/account/keys", keyResp: `{"ssh_key":{"id":88,"name":"laptop"}}`, wantID: "88",
 			createPath: "/servers", createResp: `{"server":{"id":2,"name":"n2","status":"new"}}`, image: "i1",
 			userData: func(body map[string]any) string { s, _ := body["user_data"].(string); return s },
 		},
 		{
-			provider: "vultr", env: "VPSDECK_VULTR_API_URL",
+			provider: "vultr", env: "LIBRECP_VULTR_API_URL",
 			keyPath: "/ssh-keys", keyResp: `{"ssh_key":{"id":"vkey-9","name":"laptop"}}`, wantID: "vkey-9",
 			createPath: "/instances", createResp: `{"instance":{"id":"i-1","label":"n3","status":"pending","main_ip":"0.0.0.0"}}`, image: "1743",
 			userData: func(body map[string]any) string {
@@ -47,7 +47,7 @@ func TestCloudAddSSHKeyAndBootstrapUserData(t *testing.T) {
 			},
 		},
 		{
-			provider: "linode", env: "VPSDECK_LINODE_API_URL",
+			provider: "linode", env: "LIBRECP_LINODE_API_URL",
 			keyPath: "/profile/sshkeys", keyResp: `{"id":99,"label":"laptop"}`, wantID: "99",
 			createPath: "/linode/instances", createResp: `{"id":5,"label":"n4","status":"provisioning","ipv4":["198.51.100.5"],"ipv6":""}`, image: "i1",
 			userData: func(body map[string]any) string {
@@ -114,7 +114,7 @@ func TestCloudAddSSHKeyAndBootstrapUserData(t *testing.T) {
 				t.Fatalf("CreateServer bootstrap: %v", err)
 			}
 			ud := fx.userData(createBody)
-			for _, want := range []string{"#cloud-config", "VPSDECK_DOMAIN=panel.example.com", "scripts/install.sh", "runcmd"} {
+			for _, want := range []string{"#cloud-config", "LIBRECP_DOMAIN=panel.example.com", "scripts/install.sh", "runcmd"} {
 				if !strings.Contains(ud, want) {
 					t.Errorf("user_data missing %q:\n%s", want, ud)
 				}

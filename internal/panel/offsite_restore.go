@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func (s *Server) handleOffsiteListFiles(w http.ResponseWriter, r *http.Request) {
@@ -121,9 +121,9 @@ func (s *Server) handleOffsiteRestoreFile(w http.ResponseWriter, r *http.Request
 			auditFail("Panel restore failed: " + err.Error())
 			return
 		}
-		msg := "Panel restore staged. Restart VPSDeck to apply it."
+		msg := "Panel restore staged. Restart LibreCP to apply it."
 		if restarting {
-			msg = "Off-site panel snapshot restored; VPSDeck is restarting to apply it."
+			msg = "Off-site panel snapshot restored; LibreCP is restarting to apply it."
 		}
 		s.audit(r, "backup.offsite_restore", name, "success", "Restored panel snapshot from off-site; safety backup "+safety.Filename)
 		writeJSON(w, http.StatusOK, map[string]any{"ok": true, "kind": "panel", "restarting": restarting, "safety_backup": safety, "message": msg})

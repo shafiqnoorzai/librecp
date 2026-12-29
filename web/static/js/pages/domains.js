@@ -130,7 +130,7 @@ function openDomainModal(domain) {
 async function deleteDomain(d) {
   const ok = await confirmDialog({
     title: "Delete domain?",
-    message: `Remove <strong>${esc(d.name)}</strong> and its <strong>${d.record_count || 0} DNS record(s)</strong> from VPSDeck? This cannot be undone. The domain registration itself is not affected.`,
+    message: `Remove <strong>${esc(d.name)}</strong> and its <strong>${d.record_count || 0} DNS record(s)</strong> from LibreCP? This cannot be undone. The domain registration itself is not affected.`,
     confirmText: "Delete domain",
     danger: true,
     typed: d.name,

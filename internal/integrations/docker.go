@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 // Docker wraps the Docker CLI with strict argument validation. Nothing here
@@ -75,7 +75,7 @@ type Network struct {
 	CreatedAt string `json:"created_at"`
 }
 
-// ComposeStack is a Compose project known to Docker or created by VPSDeck.
+// ComposeStack is a Compose project known to Docker or created by LibreCP.
 type ComposeStack struct {
 	Name        string `json:"name"`
 	Slug        string `json:"slug,omitempty"`
@@ -352,7 +352,7 @@ func (d *Docker) listCompose(ctx context.Context) []ComposeStack {
 		if json.Unmarshal(out, &raw) == nil {
 			for _, s := range raw {
 				cs := ComposeStack{Name: s.Name, Status: s.Status, ConfigFiles: s.ConfigFiles}
-				if slug, ok := strings.CutPrefix(s.Name, "vpsdeck-"); ok && IsValidSlug(slug) {
+				if slug, ok := strings.CutPrefix(s.Name, "librecp-"); ok && IsValidSlug(slug) {
 					if _, err := os.Stat(filepath.Join(d.DataDir, "stacks", slug, "docker-compose.yml")); err == nil {
 						cs.Managed = true
 						cs.Slug = slug
@@ -363,13 +363,13 @@ func (d *Docker) listCompose(ctx context.Context) []ComposeStack {
 			}
 		}
 	}
-	// Include VPSDeck-managed stacks that have not been created yet.
+	// Include LibreCP-managed stacks that have not been created yet.
 	entries, _ := os.ReadDir(filepath.Join(d.DataDir, "stacks"))
 	for _, e := range entries {
 		if !e.IsDir() || !IsValidSlug(e.Name()) {
 			continue
 		}
-		project := "vpsdeck-" + e.Name()
+		project := "librecp-" + e.Name()
 		if seen[project] {
 			continue
 		}
@@ -761,7 +761,7 @@ func (d *Docker) DeployCompose(ctx context.Context, slug, yamlText string) (Comp
 			_ = os.Remove(filepath.Dir(file))
 		}
 	}
-	project := "vpsdeck-" + slug
+	project := "librecp-" + slug
 	if _, stderr, err := d.docker(ctx, 30*time.Second, "compose", "-p", project, "-f", file, "config", "-q"); err != nil {
 		rollback()
 		return ComposeStack{}, fmt.Errorf("%s", system.CommandError("docker compose config", stderr, err))
@@ -798,7 +798,7 @@ func (d *Docker) ComposeAction(ctx context.Context, slug, action string) error {
 	if _, err := os.Stat(file); err != nil {
 		return fmt.Errorf("stack not found")
 	}
-	project := "vpsdeck-" + slug
+	project := "librecp-" + slug
 	base := []string{"compose", "-p", project, "-f", file}
 	var args []string
 	timeout := 2 * time.Minute
@@ -844,7 +844,7 @@ func (d *Docker) ComposeLogs(ctx context.Context, slug string, tail int) (string
 	if d.DryRun {
 		return "dry-run: container logs are not available in dry-run mode", nil
 	}
-	project := "vpsdeck-" + slug
+	project := "librecp-" + slug
 	out, stderr, err := d.docker(ctx, 30*time.Second, "compose", "-p", project, "-f", file, "logs", "--tail", strconv.Itoa(tail), "--no-color")
 	text := string(out)
 	if len(stderr) > 0 {
@@ -869,7 +869,7 @@ func (d *Docker) DeleteCompose(ctx context.Context, slug string) error {
 		return fmt.Errorf("stack not found")
 	}
 	if !d.DryRun {
-		project := "vpsdeck-" + slug
+		project := "librecp-" + slug
 		_, stderr, err := d.docker(ctx, 2*time.Minute, "compose", "-p", project, "-f", file, "down", "--remove-orphans")
 		if err != nil {
 			return fmt.Errorf("%s", system.CommandError("docker compose down", stderr, err))

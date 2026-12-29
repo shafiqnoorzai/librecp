@@ -9,8 +9,8 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func validRole(role string) bool {

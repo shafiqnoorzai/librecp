@@ -13,7 +13,7 @@ func TestAppInstallRecords(t *testing.T) {
 	}
 	rec, err := st.CreateAppInstall(AppInstall{
 		AppID: "wordpress", AppName: "WordPress", Domain: "blog.example.com", SiteID: 3,
-		RootPath: "/var/www/vpsdeck/blog.example.com", DBName: "wp_abc123", DBUser: "wp_abc123",
+		RootPath: "/var/www/librecp/blog.example.com", DBName: "wp_abc123", DBUser: "wp_abc123",
 		AdminUser: "admin", AdminPath: "/wp-admin/", Status: "installed", Detail: "PHP 8.4",
 	})
 	if err != nil {

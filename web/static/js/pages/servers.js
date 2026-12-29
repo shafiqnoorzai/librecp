@@ -22,7 +22,7 @@ function uptimeText(sec) {
 function localHTML() {
   const l = data?.local || {};
   return `<section class="panel">
-    <div class="panel-head"><div class="panel-title-row"><div class="panel-title">This server</div><div class="panel-sub">${esc(l.hostname || "Local")}</div></div><span class="badge badge-green">VPSDeck ${esc(l.version || "")}</span></div>
+    <div class="panel-head"><div class="panel-title-row"><div class="panel-title">This server</div><div class="panel-sub">${esc(l.hostname || "Local")}</div></div><span class="badge badge-green">LibreCP ${esc(l.version || "")}</span></div>
     <div class="panel-body"><div class="sec-kv-grid three">
       <div><span class="backup-sched-label">CPU</span><b>${Number(l.load1 || 0).toFixed(2)} load</b><span class="form-note">${esc(String(l.cpu_cores || ""))} vCPU</span></div>
       <div><span class="backup-sched-label">Memory</span><b>${Number(l.memory_percent || 0).toFixed(1)}%</b><span class="form-note">used</span></div>
@@ -32,7 +32,7 @@ function localHTML() {
 }
 function remoteHTML() {
   const items = data?.items || [];
-  if (!items.length) return `<div class="panel"><div class="empty"><div class="empty-icon">${icon("server")}</div><h3>No remote servers yet</h3><p>Add another VPSDeck instance using its URL and an API token created in Settings → API tokens. VPSDeck will monitor its version, CPU, memory, disk and load over the REST API.</p><button type="button" class="btn btn-primary" data-rs-add>${icon("plus")}Add server</button></div></div>`;
+  if (!items.length) return `<div class="panel"><div class="empty"><div class="empty-icon">${icon("server")}</div><h3>No remote servers yet</h3><p>Add another LibreCP instance using its URL and an API token created in Settings → API tokens. LibreCP will monitor its version, CPU, memory, disk and load over the REST API.</p><button type="button" class="btn btn-primary" data-rs-add>${icon("plus")}Add server</button></div></div>`;
   return `<div class="grid-2">${items.map((s) => {
     const mt = metricsOf(s);
     return `<section class="panel">
@@ -68,10 +68,10 @@ function openServerModal(server) {
   const body = `<form id="rs-form" novalidate>
     <div class="form-error" id="rs-error" role="alert"></div>
     <div class="field"><label for="rs-name">Name</label><input class="input" id="rs-name" maxlength="80" value="${esc(s.name)}" placeholder="Backup VPS · Helsinki" autocomplete="off"></div>
-    <div class="field"><label for="rs-url">Panel URL</label><input class="input mono" id="rs-url" value="${esc(s.url)}" placeholder="https://panel.example.com" autocomplete="off" spellcheck="false"><div class="hint">Base URL of the remote VPSDeck panel.</div></div>
+    <div class="field"><label for="rs-url">Panel URL</label><input class="input mono" id="rs-url" value="${esc(s.url)}" placeholder="https://panel.example.com" autocomplete="off" spellcheck="false"><div class="hint">Base URL of the remote LibreCP panel.</div></div>
     <div class="field"><label for="rs-token">API token <span class="muted">(optional)</span></label><input class="input mono" id="rs-token" type="password" placeholder="${s.has_token ? "Saved — leave blank to keep" : "Paste a token from the remote panel (Settings → API tokens)"}" autocomplete="new-password" spellcheck="false"><div class="hint">A viewer/operator/admin token enables metrics via /api/dashboard.</div>${s.has_token ? `<label class="check" style="margin-top:6px"><input type="checkbox" id="rs-clear-token"><span>Clear saved token (health checks only)</span></label>` : ""}</div>
   </form>`;
-  const m = openModal({ title: editing ? "Edit remote server" : "Add remote server", sub: "Monitored through the remote VPSDeck REST API", body, footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="rs-save">${icon("save")}Save server</button>` });
+  const m = openModal({ title: editing ? "Edit remote server" : "Add remote server", sub: "Monitored through the remote LibreCP REST API", body, footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="rs-save">${icon("save")}Save server</button>` });
   const q = (sel) => m.bodyEl.querySelector(sel);
   const err = q("#rs-error");
   const save = m.footerEl.querySelector("#rs-save");
@@ -100,7 +100,7 @@ async function reload() {
 export async function render(view) {
   viewEl = view;
   data = await api("/remote-servers");
-  view.innerHTML = `<div class="page-head"><div><h1>Servers</h1><p class="page-sub">Monitor this server and other VPSDeck instances over the automation API.</p></div><div class="page-actions"><button type="button" class="btn" data-rs-check-all>${icon("refresh")}Check all</button><button type="button" class="btn btn-primary" data-rs-add>${icon("plus")}Add server</button></div></div><div class="stack"><div id="rs-local">${localHTML()}</div><div id="rs-remote">${remoteHTML()}</div></div>`;
+  view.innerHTML = `<div class="page-head"><div><h1>Servers</h1><p class="page-sub">Monitor this server and other LibreCP instances over the automation API.</p></div><div class="page-actions"><button type="button" class="btn" data-rs-check-all>${icon("refresh")}Check all</button><button type="button" class="btn btn-primary" data-rs-add>${icon("plus")}Add server</button></div></div><div class="stack"><div id="rs-local">${localHTML()}</div><div id="rs-remote">${remoteHTML()}</div></div>`;
   view.addEventListener("click", async (e) => {
     const btn = e.target.closest("button");
     if (!btn) return;

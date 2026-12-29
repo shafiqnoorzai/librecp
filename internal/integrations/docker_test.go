@@ -234,7 +234,7 @@ func TestDeployComposeDryRunAndEdits(t *testing.T) {
 	if _, err := d.DeployCompose(context.Background(), "bad name", yaml); err == nil {
 		t.Error("stack name with a space should be rejected")
 	}
-	if !stack.Managed || stack.Slug != "my-stack" || stack.Name != "vpsdeck-my-stack" {
+	if !stack.Managed || stack.Slug != "my-stack" || stack.Name != "librecp-my-stack" {
 		t.Errorf("unexpected stack: %+v", stack)
 	}
 	file := filepath.Join(dir, "stacks", "my-stack", "docker-compose.yml")
@@ -245,7 +245,7 @@ func TestDeployComposeDryRunAndEdits(t *testing.T) {
 	if info.Mode().Perm() != 0o600 {
 		t.Errorf("compose file permissions = %o, want 600", info.Mode().Perm())
 	}
-	if c := r.findCall("compose", "-p", "vpsdeck-my-stack", "config", "-q"); c == nil {
+	if c := r.findCall("compose", "-p", "librecp-my-stack", "config", "-q"); c == nil {
 		t.Errorf("compose config validation not invoked")
 	}
 	for _, c := range r.Calls() {

@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func TestBackupOccurrenceMath(t *testing.T) {

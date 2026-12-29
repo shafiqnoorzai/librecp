@@ -1,6 +1,6 @@
 (function () {
   try {
-    var t = localStorage.getItem("vpsdeck_theme");
+    var t = localStorage.getItem("librecp_theme");
     if (t !== "dark" && t !== "light") t = "light";
     document.documentElement.setAttribute("data-theme", t);
   } catch (e) {

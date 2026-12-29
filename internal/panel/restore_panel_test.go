@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func TestPanelSnapshotRestoreStagedAndApplied(t *testing.T) {
@@ -70,7 +70,7 @@ func TestPanelSnapshotRestoreStagedAndApplied(t *testing.T) {
 	if _, err := os.Stat(pending); !os.IsNotExist(err) {
 		t.Errorf("pending restore file should be consumed after startup: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(cfg.DataDir, "vpsdeck.db.pre-restore")); err != nil {
+	if _, err := os.Stat(filepath.Join(cfg.DataDir, "librecp.db.pre-restore")); err != nil {
 		t.Errorf("pre-restore DB copy missing: %v", err)
 	}
 }

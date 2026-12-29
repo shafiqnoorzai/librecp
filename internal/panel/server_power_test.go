@@ -20,8 +20,8 @@ func TestServerPowerEndpoints(t *testing.T) {
 		t.Errorf("dry-run server reboot response wrong: %v", rres)
 	}
 	// Non-admin users are refused.
-	admin.expect("POST", "/api/users", map[string]any{"name": "Ops", "username": "powerop", "email": "powerop@example.com", "password": "VPSDeck-Operator-2026!", "role": "operator"}, 201)
-	op := loginClient(t, admin.base, "powerop", "VPSDeck-Operator-2026!")
+	admin.expect("POST", "/api/users", map[string]any{"name": "Ops", "username": "powerop", "email": "powerop@example.com", "password": "LibreCP-Operator-2026!", "role": "operator"}, 201)
+	op := loginClient(t, admin.base, "powerop", "LibreCP-Operator-2026!")
 	op.expect("POST", "/api/server/restart-panel", map[string]any{"confirm": true}, 403)
 	op.expect("POST", "/api/server/reboot", map[string]any{"confirm": "REBOOT"}, 403)
 	// Audit entries recorded.

@@ -170,7 +170,7 @@ func TestActivityAndDomainsCascade(t *testing.T) {
 
 func TestSitesMailAndBackups(t *testing.T) {
 	st := openTestStore(t)
-	site, err := st.CreateSite(Site{Name: "Example", Domain: "example.com", Aliases: "www.example.com", Type: "static", RootPath: "/var/www/vpsdeck/example.com", TLSMode: "auto", Status: "active"})
+	site, err := st.CreateSite(Site{Name: "Example", Domain: "example.com", Aliases: "www.example.com", Type: "static", RootPath: "/var/www/librecp/example.com", TLSMode: "auto", Status: "active"})
 	if err != nil {
 		t.Fatal(err)
 	}

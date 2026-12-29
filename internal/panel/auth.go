@@ -12,9 +12,9 @@ import (
 
 	"golang.org/x/crypto/bcrypt"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/config"
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/config"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 var usernameRe = regexp.MustCompile(`^[a-zA-Z0-9][a-zA-Z0-9_.-]{2,31}$`)
@@ -195,7 +195,7 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 	}
 	if count > 0 {
 		s.setupMu.Unlock()
-		s.fail(w, http.StatusConflict, "VPSDeck is already set up. Sign in instead.")
+		s.fail(w, http.StatusConflict, "LibreCP is already set up. Sign in instead.")
 		return
 	}
 	user, err := s.store.CreateUser(req.Username, req.Email, req.Name, string(hash))
@@ -209,7 +209,7 @@ func (s *Server) handleSetup(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusInternalServerError, "Account created, but a session could not be started.")
 		return
 	}
-	_ = s.store.SetSetting("panel_name", "VPSDeck")
+	_ = s.store.SetSetting("panel_name", "LibreCP")
 	_ = s.store.AddActivity(store.Activity{UserID: user.ID, Username: user.Username, Action: "auth.setup", Target: user.Username, Status: "success", Detail: "Administrator account created", IP: clientIP(r)})
 	writeJSON(w, http.StatusCreated, authResponse{Authenticated: true, User: &user, CSRF: csrf})
 }

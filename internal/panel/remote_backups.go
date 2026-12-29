@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 const (
@@ -46,7 +46,7 @@ func (s *Server) remoteBackupConfig() (integrations.RemoteConfig, error) {
 		cfg.Type = ""
 	}
 	if cfg.Prefix == "" {
-		cfg.Prefix = "vpsdeck"
+		cfg.Prefix = "librecp"
 	}
 	return cfg, nil
 }
@@ -124,7 +124,7 @@ func (s *Server) handleUpdateOffsiteBackups(w http.ResponseWriter, r *http.Reque
 	}
 	cfg.Prefix = strings.Trim(strings.TrimSpace(req.Prefix), "/")
 	if cfg.Prefix == "" {
-		cfg.Prefix = "vpsdeck"
+		cfg.Prefix = "librecp"
 	}
 	cfg.Encrypt = req.Encrypt
 	if req.ClearPass {
@@ -172,8 +172,8 @@ func (s *Server) handleTestOffsiteBackups(w http.ResponseWriter, r *http.Request
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 2*time.Minute)
 	defer cancel()
-	name := "vpsdeck-test-" + time.Now().UTC().Format("20060102-150405") + ".txt"
-	key, err := integrations.UploadRemoteBackup(ctx, s.appHTTP, cfg, name, []byte("VPSDeck off-site backup connectivity test\n"))
+	name := "librecp-test-" + time.Now().UTC().Format("20060102-150405") + ".txt"
+	key, err := integrations.UploadRemoteBackup(ctx, s.appHTTP, cfg, name, []byte("LibreCP off-site backup connectivity test\n"))
 	if err != nil {
 		s.audit(r, "backup.offsite", "off-site test", "failed", err.Error())
 		s.fail(w, http.StatusBadGateway, "Test upload failed: "+err.Error())

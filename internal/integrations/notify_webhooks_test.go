@@ -65,17 +65,17 @@ func TestWebhookSenders(t *testing.T) {
 	var genericBody map[string]any
 	generic := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		rawBody, _ = io.ReadAll(r.Body)
-		sig = r.Header.Get("X-VPSDeck-Signature")
-		event = r.Header.Get("X-VPSDeck-Event")
+		sig = r.Header.Get("X-LibreCP-Signature")
+		event = r.Header.Get("X-LibreCP-Event")
 		_ = json.Unmarshal(rawBody, &genericBody)
 		w.WriteHeader(200)
 	}))
 	defer generic.Close()
-	payload := map[string]any{"source": "vpsdeck", "event": "panel.event", "subject": "Test", "message": "Hello generic"}
+	payload := map[string]any{"source": "librecp", "event": "panel.event", "subject": "Test", "message": "Hello generic"}
 	if err := SendGenericWebhook(context.Background(), generic.Client(), generic.URL, "topsecret", "panel.event", payload); err != nil {
 		t.Fatalf("generic send: %v", err)
 	}
-	if event != "panel.event" || genericBody["subject"] != "Test" || genericBody["source"] != "vpsdeck" {
+	if event != "panel.event" || genericBody["subject"] != "Test" || genericBody["source"] != "librecp" {
 		t.Errorf("generic payload/header wrong: event=%q body=%v", event, genericBody)
 	}
 	mac := hmac.New(sha256.New, []byte("topsecret"))

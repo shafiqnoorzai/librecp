@@ -274,7 +274,7 @@ func (fm *FileManager) ExtractFile(rootAbs, relArchive, targetRel string) (strin
 	} else if !os.IsNotExist(lerr) {
 		return "", lerr
 	}
-	tmpDir, err := os.MkdirTemp(parent, ".vpsdeck-extract-*")
+	tmpDir, err := os.MkdirTemp(parent, ".librecp-extract-*")
 	if err != nil {
 		return "", err
 	}

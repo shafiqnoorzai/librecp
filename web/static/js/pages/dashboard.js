@@ -137,7 +137,7 @@ function chartLegend(d) {
 }
 
 function servicesBody(d) {
-  const list = (d.services || []).filter((s) => (s.installed || s.required) && !(s.name === "vpsdeck" && !s.installed)).slice(0, 8);
+  const list = (d.services || []).filter((s) => (s.installed || s.required) && !(s.name === "librecp" && !s.installed)).slice(0, 8);
   if (list.length === 0) return `<div class="service-row muted">No managed services found.</div>`;
   return list.map((s) => {
     const dot = !s.installed ? "idle" : s.active ? "ok" : "bad";
@@ -224,7 +224,7 @@ function updatePanelHTML() {
     return `<div class="update-row"><span class="status-dot warn"></span><div><b>Installing update…</b><span>Downloading the official release and verifying its SHA-256 checksum.</span></div></div>`;
   }
   if (updatePhase === "restarting") {
-    return `<div class="update-row"><span class="status-dot warn"></span><div><b>Restarting VPSDeck…</b><span>Waiting for v${esc(updateInfo?.latest || "the new version")} to come back online.</span></div></div>`;
+    return `<div class="update-row"><span class="status-dot warn"></span><div><b>Restarting LibreCP…</b><span>Waiting for v${esc(updateInfo?.latest || "the new version")} to come back online.</span></div></div>`;
   }
   if (updateError) {
     return `<div class="update-row"><span class="status-dot bad"></span><div><b>Could not check for updates</b><span>${esc(updateError)}</span></div></div><button type="button" class="btn btn-sm" data-update-check style="margin-top:10px">${icon("refresh")}Try again</button>`;
@@ -241,7 +241,7 @@ function updatePanelHTML() {
       </div>
       <p class="form-note" style="margin-top:9px">${i.can_update ? "Downloads the official release, verifies its checksum and restarts the panel automatically. Your sites and data are not touched." : esc(i.reason || "Self-update is not available on this server.")}</p>`;
   }
-  return `<div class="update-row"><span class="status-dot ok"></span><div><b>VPSDeck v${esc(i.current)} is up to date</b><span>Latest release v${esc(i.latest)} · checked ${esc(relTime(i.checked_at))}</span></div></div>
+  return `<div class="update-row"><span class="status-dot ok"></span><div><b>LibreCP v${esc(i.current)} is up to date</b><span>Latest release v${esc(i.latest)} · checked ${esc(relTime(i.checked_at))}</span></div></div>
     <button type="button" class="btn btn-sm" data-update-check style="margin-top:10px">${icon("refresh")}Check for updates</button>`;
 }
 
@@ -271,7 +271,7 @@ async function waitForUpdatedVersion(view, target) {
       if (res.ok) {
         const health = await res.json();
         if (health.version === target) {
-          toast(`VPSDeck updated to v${target}. Reloading…`, "success");
+          toast(`LibreCP updated to v${target}. Reloading…`, "success");
           setTimeout(() => location.reload(), 700);
           return;
         }
@@ -287,8 +287,8 @@ async function applyPanelUpdate(view) {
   const i = updateInfo;
   if (!i || !i.update_available) return;
   const ok = await confirmDialog({
-    title: "Update VPSDeck?",
-    message: `Download and install <strong>VPSDeck v${esc(i.latest)}</strong>? The panel will restart automatically and reconnect. Websites, databases, email and settings are not changed.`,
+    title: "Update LibreCP?",
+    message: `Download and install <strong>LibreCP v${esc(i.latest)}</strong>? The panel will restart automatically and reconnect. Websites, databases, email and settings are not changed.`,
     confirmText: `Update to v${i.latest}`,
   });
   if (!ok) return;
@@ -371,11 +371,11 @@ export async function render(view, query) {
       </div>
       <aside class="dash-side">
         <section class="panel" id="update-panel">
-          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">VPSDeck updates</div><div class="panel-sub">Control panel version</div></div>${state.version ? `<span class="badge badge-mono" title="Installed version">v${esc(state.version)}</span>` : ""}</div>
+          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">LibreCP updates</div><div class="panel-sub">Control panel version</div></div>${state.version ? `<span class="badge badge-mono" title="Installed version">v${esc(state.version)}</span>` : ""}</div>
           <div class="panel-body" id="update-body">${updatePanelHTML()}</div>
         </section>
         <section class="panel">
-          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Services</div><div class="panel-sub">Systemd units VPSDeck works with</div></div><a class="btn btn-sm btn-ghost" href="#/server">Manage</a></div>
+          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Services</div><div class="panel-sub">Systemd units LibreCP works with</div></div><a class="btn btn-sm btn-ghost" href="#/server">Manage</a></div>
           <div class="service-list" id="services-body">${servicesBody(data)}</div>
         </section>
         <section class="panel">
@@ -407,7 +407,7 @@ export async function render(view, query) {
     if (clearCache) {
       const ok = await confirmDialog({
         title: "Clear system cache?",
-        message: "Free reclaimable Linux page cache and slab, clear VPSDeck's cached update check, and gracefully reload PHP-FPM to reset OPcache. Running websites and containers are not stopped.",
+        message: "Free reclaimable Linux page cache and slab, clear LibreCP's cached update check, and gracefully reload PHP-FPM to reset OPcache. Running websites and containers are not stopped.",
         confirmText: "Clear cache",
       });
       if (!ok) return;

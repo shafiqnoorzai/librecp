@@ -16,18 +16,18 @@ func TestUsersRolesAndAPITokens(t *testing.T) {
 		t.Fatalf("expected one initial user: %v", list)
 	}
 	// Validation.
-	admin.expect("POST", "/api/users", map[string]any{"name": "X", "username": "x", "email": "bad", "password": "VPSDeck-Operator-2026!", "role": "operator"}, 400)
-	admin.expect("POST", "/api/users", map[string]any{"name": "X Y", "username": "xy", "email": "x@example.com", "password": "VPSDeck-Operator-2026!", "role": "root"}, 400)
+	admin.expect("POST", "/api/users", map[string]any{"name": "X", "username": "x", "email": "bad", "password": "LibreCP-Operator-2026!", "role": "operator"}, 400)
+	admin.expect("POST", "/api/users", map[string]any{"name": "X Y", "username": "xy", "email": "x@example.com", "password": "LibreCP-Operator-2026!", "role": "root"}, 400)
 	admin.expect("POST", "/api/users", map[string]any{"name": "X Y", "username": "xuser", "email": "x@example.com", "password": "short", "role": "viewer"}, 400)
 	// Create operator and viewer.
-	op := admin.expect("POST", "/api/users", map[string]any{"name": "Ops Person", "username": "opuser", "email": "op@example.com", "password": "VPSDeck-Operator-2026!", "role": "operator"}, 201)
-	viewer := admin.expect("POST", "/api/users", map[string]any{"name": "View Person", "username": "viewuser", "email": "view@example.com", "password": "VPSDeck-Viewer-2026!", "role": "viewer"}, 201)
-	admin.expect("POST", "/api/users", map[string]any{"name": "Dup", "username": "opuser", "email": "dup@example.com", "password": "VPSDeck-Operator-2026!", "role": "operator"}, 409)
+	op := admin.expect("POST", "/api/users", map[string]any{"name": "Ops Person", "username": "opuser", "email": "op@example.com", "password": "LibreCP-Operator-2026!", "role": "operator"}, 201)
+	viewer := admin.expect("POST", "/api/users", map[string]any{"name": "View Person", "username": "viewuser", "email": "view@example.com", "password": "LibreCP-Viewer-2026!", "role": "viewer"}, 201)
+	admin.expect("POST", "/api/users", map[string]any{"name": "Dup", "username": "opuser", "email": "dup@example.com", "password": "LibreCP-Operator-2026!", "role": "operator"}, 409)
 	opID, viewerID := int(op["id"].(float64)), int(viewer["id"].(float64))
 
 	// Operator session.
 	opClient := newTestClient(t, admin.base)
-	login := opClient.expect("POST", "/api/auth/login", map[string]any{"username": "opuser", "password": "VPSDeck-Operator-2026!"}, 200)
+	login := opClient.expect("POST", "/api/auth/login", map[string]any{"username": "opuser", "password": "LibreCP-Operator-2026!"}, 200)
 	opClient.csrf, _ = login["csrf"].(string)
 	opClient.expect("GET", "/api/settings", nil, 200)
 	opClient.expect("GET", "/api/security", nil, 200)
@@ -63,7 +63,7 @@ func TestUsersRolesAndAPITokens(t *testing.T) {
 
 	// Viewer session and viewer token (read-only).
 	viewClient := newTestClient(t, admin.base)
-	vlogin := viewClient.expect("POST", "/api/auth/login", map[string]any{"username": "viewuser", "password": "VPSDeck-Viewer-2026!"}, 200)
+	vlogin := viewClient.expect("POST", "/api/auth/login", map[string]any{"username": "viewuser", "password": "LibreCP-Viewer-2026!"}, 200)
 	viewClient.csrf, _ = vlogin["csrf"].(string)
 	viewClient.expect("GET", "/api/files/roots", nil, 200)
 	viewClient.expect("POST", "/api/files/mkdir", map[string]any{"root": "base", "path": "nope"}, 403)

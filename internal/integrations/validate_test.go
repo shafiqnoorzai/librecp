@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func TestNormalizeDomain(t *testing.T) {
@@ -135,12 +135,12 @@ func TestRenderZone(t *testing.T) {
 
 func TestCaddyRenderSite(t *testing.T) {
 	c := &Caddy{}
-	static := store.Site{ID: 3, Domain: "example.com", Aliases: "www.example.com,example.org", Type: "static", RootPath: "/var/www/vpsdeck/example.com", TLSMode: "auto", Status: "active"}
+	static := store.Site{ID: 3, Domain: "example.com", Aliases: "www.example.com,example.org", Type: "static", RootPath: "/var/www/librecp/example.com", TLSMode: "auto", Status: "active"}
 	out := c.RenderSite(static)
 	for _, want := range []string{
-		"# Managed by VPSDeck (site 3).",
+		"# Managed by LibreCP (site 3).",
 		"example.com, www.example.com, example.org {",
-		`root * "/var/www/vpsdeck/example.com"`,
+		`root * "/var/www/librecp/example.com"`,
 		"encode zstd gzip",
 		"file_server",
 		`X-Content-Type-Options "nosniff"`,
@@ -153,7 +153,7 @@ func TestCaddyRenderSite(t *testing.T) {
 		t.Errorf("unexpected directives in automatic-TLS static site:\n%s", out)
 	}
 
-	php := store.Site{ID: 4, Domain: "app.example.com", Type: "php", RootPath: "/var/www/vpsdeck/app", PHPVersion: "8.3", TLSMode: "internal"}
+	php := store.Site{ID: 4, Domain: "app.example.com", Type: "php", RootPath: "/var/www/librecp/app", PHPVersion: "8.3", TLSMode: "internal"}
 	out = c.RenderSite(php)
 	if !strings.Contains(out, "tls internal") || !strings.Contains(out, "php_fastcgi unix//run/php/php8.3-fpm.sock") || !strings.Contains(out, "file_server") {
 		t.Errorf("unexpected PHP site block:\n%s", out)

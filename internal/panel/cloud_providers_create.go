@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 func (s *Server) handleCloudProviderOptions(w http.ResponseWriter, r *http.Request) {
@@ -76,12 +76,12 @@ func (s *Server) handleCloudCreateServer(w http.ResponseWriter, r *http.Request)
 	}
 	detail := "Created " + req.Name + " in " + req.Region + " (" + req.Size + ")"
 	if req.Bootstrap {
-		detail += " with VPSDeck cloud-init bootstrap"
+		detail += " with LibreCP cloud-init bootstrap"
 	}
 	s.audit(r, "cloud.server_create", provider+"/"+server.ID, "success", detail)
 	msg := "Server " + server.Name + " is being created at " + info.Name + "."
 	if req.Bootstrap {
-		msg += " VPSDeck will install automatically on first boot via cloud-init."
+		msg += " LibreCP will install automatically on first boot via cloud-init."
 	}
 	writeJSON(w, http.StatusCreated, map[string]any{"ok": true, "server": server, "message": msg})
 }

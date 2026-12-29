@@ -27,7 +27,7 @@ func (s *Server) handleRestartPanel(w http.ResponseWriter, r *http.Request) {
 	}
 	var req panelRestartRequest
 	if err := decodeJSON(r, &req); err != nil || !req.Confirm {
-		s.fail(w, http.StatusBadRequest, "Set confirm to true to restart the VPSDeck panel.")
+		s.fail(w, http.StatusBadRequest, "Set confirm to true to restart the LibreCP panel.")
 		return
 	}
 	if s.cfg.DryRun {
@@ -46,7 +46,7 @@ func (s *Server) handleRestartPanel(w http.ResponseWriter, r *http.Request) {
 	s.audit(r, "server.restart_panel", "panel", "success", "Panel restart scheduled (self re-exec)")
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok": true, "restarting": true,
-		"message": "VPSDeck is restarting. Websites and other services are unaffected; the panel will be back in a few seconds.",
+		"message": "LibreCP is restarting. Websites and other services are unaffected; the panel will be back in a few seconds.",
 	})
 }
 

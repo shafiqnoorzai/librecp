@@ -17,7 +17,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func writeSelfSignedCert(t *testing.T, path string, dnsNames []string, notAfter time.Time, serial int64) []byte {

@@ -11,8 +11,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/config"
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/config"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 func reexecSelf(path string) error {
@@ -37,20 +37,20 @@ func (s *Server) selfUpdateExecutable() (string, error) {
 // real test is whether the executable's directory is writable.
 func (s *Server) selfUpdateCapability() (bool, string) {
 	if s.cfg.DryRun {
-		return false, "Self-update is disabled while VPSDeck runs in dry-run mode."
+		return false, "Self-update is disabled while LibreCP runs in dry-run mode."
 	}
 	if runtime.GOOS != "linux" {
 		return false, "Self-update is supported on Linux only."
 	}
 	exe, err := s.selfUpdateExecutable()
 	if err != nil {
-		return false, "Could not locate the VPSDeck executable."
+		return false, "Could not locate the LibreCP executable."
 	}
 	if _, err := os.Stat(exe); err != nil {
-		return false, "The VPSDeck executable was not found at " + exe + "."
+		return false, "The LibreCP executable was not found at " + exe + "."
 	}
 	dir := filepath.Dir(exe)
-	probe, err := os.CreateTemp(dir, ".vpsdeck-write-test-*")
+	probe, err := os.CreateTemp(dir, ".librecp-write-test-*")
 	if err != nil {
 		return false, "The panel binary directory (" + dir + ") is not writable. Run the installer as root or update over SSH."
 	}
@@ -102,7 +102,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	defer s.updateMu.Unlock()
 
 	if s.cfg.DryRun {
-		s.fail(w, http.StatusBadRequest, "Self-update is disabled while VPSDeck runs in dry-run mode.")
+		s.fail(w, http.StatusBadRequest, "Self-update is disabled while LibreCP runs in dry-run mode.")
 		return
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
@@ -113,7 +113,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if !info.UpdateAvailable {
-		s.fail(w, http.StatusBadRequest, fmt.Sprintf("VPSDeck is already up to date (v%s).", config.Version))
+		s.fail(w, http.StatusBadRequest, fmt.Sprintf("LibreCP is already up to date (v%s).", config.Version))
 		return
 	}
 	can, reason := s.selfUpdateCapability()
@@ -123,7 +123,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 	}
 	exe, err := s.selfUpdateExecutable()
 	if err != nil {
-		s.fail(w, http.StatusConflict, "Could not locate the VPSDeck executable.")
+		s.fail(w, http.StatusConflict, "Could not locate the LibreCP executable.")
 		return
 	}
 	if err := integrations.ApplyUpdate(ctx, s.appHTTP, info, exe); err != nil {
@@ -145,7 +145,7 @@ func (s *Server) handleUpdateApply(w http.ResponseWriter, r *http.Request) {
 		"version":    info.Latest,
 		"previous":   config.Version,
 		"restarting": true,
-		"message":    fmt.Sprintf("VPSDeck updated to v%s. Restarting the panel…", info.Latest),
+		"message":    fmt.Sprintf("LibreCP updated to v%s. Restarting the panel…", info.Latest),
 	})
 	delay := s.updateDelay
 	if delay <= 0 {

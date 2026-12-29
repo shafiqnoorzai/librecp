@@ -6,7 +6,7 @@ let query = "";
 
 function rowsHTML(items) {
   if (!items.length) {
-    return `<div class="empty compact"><div class="empty-icon">${icon("activity")}</div><h3>${query ? "No events match that search" : "No activity yet"}</h3><p>${query ? "Try a different word, action or target." : "Sign-ins and changes made through VPSDeck will appear here."}</p></div>`;
+    return `<div class="empty compact"><div class="empty-icon">${icon("activity")}</div><h3>${query ? "No events match that search" : "No activity yet"}</h3><p>${query ? "Try a different word, action or target." : "Sign-ins and changes made through LibreCP will appear here."}</p></div>`;
   }
   return `<div class="table-wrap"><table class="data">
     <thead><tr><th>Event</th><th>Target</th><th>User</th><th>IP address</th><th>Status</th><th>When</th></tr></thead>
@@ -40,7 +40,7 @@ export async function render(view, q) {
   const res = await api(`/activity?limit=200${query ? `&q=${encodeURIComponent(query)}` : ""}`);
   view.innerHTML = `
     <div class="page-head">
-      <div><h1>Activity</h1><p class="page-sub">An audit trail of sign-ins and changes made through VPSDeck, newest first.</p></div>
+      <div><h1>Activity</h1><p class="page-sub">An audit trail of sign-ins and changes made through LibreCP, newest first.</p></div>
       <div class="page-actions"><button type="button" class="btn" data-refresh-activity>${icon("refresh")}Refresh</button></div>
     </div>
     <div class="panel">

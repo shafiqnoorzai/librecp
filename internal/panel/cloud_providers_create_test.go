@@ -35,7 +35,7 @@ func TestCloudProviderCreateDeleteAPI(t *testing.T) {
 		}
 	}))
 	defer srv.Close()
-	t.Setenv("VPSDECK_HETZNER_API_URL", srv.URL)
+	t.Setenv("LIBRECP_HETZNER_API_URL", srv.URL)
 	_, c, _ := newFileTestServer(t)
 	c.expect("PUT", "/api/cloud-providers/hetzner", map[string]any{"token": "tok"}, 200)
 	opts := c.expect("GET", "/api/cloud-providers/hetzner/options", nil, 200)

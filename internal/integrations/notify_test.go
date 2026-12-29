@@ -10,8 +10,8 @@ import (
 )
 
 func TestBuildEmailMessageAndSMTPValidation(t *testing.T) {
-	msg := string(BuildEmailMessage("VPSDeck <vps@example.com>", []string{"admin@example.com"}, "Alert: disk high", "Line 1\nLine 2", time.Unix(0, 0).UTC()))
-	for _, want := range []string{"From: VPSDeck <vps@example.com>\r\n", "To: admin@example.com\r\n", "Subject: Alert: disk high\r\n", "Date: ", "Line 1\r\nLine 2\r\n"} {
+	msg := string(BuildEmailMessage("LibreCP <vps@example.com>", []string{"admin@example.com"}, "Alert: disk high", "Line 1\nLine 2", time.Unix(0, 0).UTC()))
+	for _, want := range []string{"From: LibreCP <vps@example.com>\r\n", "To: admin@example.com\r\n", "Subject: Alert: disk high\r\n", "Date: ", "Line 1\r\nLine 2\r\n"} {
 		if !strings.Contains(msg, want) {
 			t.Errorf("email message missing %q:\n%s", want, msg)
 		}

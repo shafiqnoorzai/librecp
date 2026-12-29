@@ -4,7 +4,7 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 func (s *Server) handleListSSHKeys(w http.ResponseWriter, r *http.Request) {

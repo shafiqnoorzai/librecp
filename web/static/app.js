@@ -81,7 +81,7 @@ function applyThemeButton(btn) {
 function toggleTheme() {
   const next = currentTheme() === "dark" ? "light" : "dark";
   document.documentElement.setAttribute("data-theme", next);
-  try { localStorage.setItem("vpsdeck_theme", next); } catch (err) { /* ignore */ }
+  try { localStorage.setItem("librecp_theme", next); } catch (err) { /* ignore */ }
   document.querySelectorAll("[data-theme-toggle], [data-auth-theme]").forEach(applyThemeButton);
 }
 
@@ -141,7 +141,7 @@ function renderAuth(mode = "login") {
       <div class="auth-card">
         <div class="eyebrow">${isSetup ? "First-run setup" : "Administrator access"}</div>
         <h2>${isSetup ? "Set up your control panel" : "Welcome back"}</h2>
-        <p class="auth-lead">${isSetup ? "Create the administrator account. It is stored locally on this server and setup only happens once." : "Sign in with your VPSDeck account to manage this server."}</p>
+        <p class="auth-lead">${isSetup ? "Create the administrator account. It is stored locally on this server and setup only happens once." : "Sign in with your LibreCP account to manage this server."}</p>
         ${isSetup ? `<div class="auth-steps"><span class="active">1 Create account</span><i></i><span>2 Open the deck</span><i></i><span>3 Manage the server</span></div>` : ""}
         <form class="auth-form" id="auth-form" novalidate>
           <div class="form-error" id="auth-error" role="alert"></div>
@@ -161,7 +161,7 @@ function renderAuth(mode = "login") {
             <div class="auth-meta">
               <label class="check"><input type="checkbox" name="remember" checked><span>Keep me signed in for 7 days</span></label>
             </div>
-            <button class="btn btn-primary btn-lg btn-block" type="submit" id="auth-submit">Sign in to VPSDeck</button>
+            <button class="btn btn-primary btn-lg btn-block" type="submit" id="auth-submit">Sign in to LibreCP</button>
           `}
         </form>
         <div class="auth-alt">${isSetup ? "After setup you can add websites, domains, databases and containers from the dashboard." : "Accounts are managed locally on this server. If you lost your password, reset it from the server console; see the README for recovery steps."}</div>
@@ -424,7 +424,7 @@ function sidebarHTML() {
   const quick = quickLinks.map(([key, label, ic]) => `<a class="side-quick-item" data-nav="${key}" href="${key === "site-files" ? "#/files?root=site" : "#/" + key}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span></a>`).join("");
   return `<aside class="sidebar" id="sidebar" aria-label="Main navigation">
     <div class="sidebar-top">
-      <a class="brand" href="#/dashboard" aria-label="VPSDeck dashboard">${brandMark(32)}<div class="brand-name">VPS<span>Deck</span></div>${state.version ? `<span class="brand-ver" title="VPSDeck version">v${esc(state.version)}</span>` : ""}</a>
+      <a class="brand" href="#/dashboard" aria-label="LibreCP dashboard">${brandMark(32)}<div class="brand-name">VPS<span>Deck</span></div>${state.version ? `<span class="brand-ver" title="LibreCP version">v${esc(state.version)}</span>` : ""}</a>
       <button type="button" class="sidebar-close" data-sidebar-close aria-label="Close sidebar" title="Close sidebar">${icon("x")}</button>
     </div>
     <a class="side-server" href="#/server" title="Server details">
@@ -460,7 +460,7 @@ function renderShell() {
         </div>
         <div class="topbar-right">
           <button type="button" class="topbar-search" data-cmdk-open aria-label="Search (Ctrl+K)" title="Search — Ctrl+K">${icon("search")}<span>Search</span><kbd>Ctrl K</kbd></button>
-          <span class="live-pill" title="Connected to VPSDeck"><span class="status-dot ok"></span><span>Live</span></span>
+          <span class="live-pill" title="Connected to LibreCP"><span class="status-dot ok"></span><span>Live</span></span>
           <button type="button" class="theme-btn" data-theme-toggle aria-label="Toggle colour theme" title="Toggle light or dark theme">${icon(currentTheme() === "dark" ? "sun" : "moon")}</button>
         </div>
       </header>
@@ -496,7 +496,7 @@ function renderShell() {
   // Desktop: the topbar button collapses/expands the sidebar and the choice
   // is remembered. Mobile: it opens/closes the drawer.
   if (!isMobile()) {
-    const collapsed = localStorage.getItem("vpsdeck-sidebar-collapsed") === "1";
+    const collapsed = localStorage.getItem("librecp-sidebar-collapsed") === "1";
     shell.classList.toggle("sidebar-collapsed", collapsed);
     syncMenuButton(!collapsed);
   } else {
@@ -508,7 +508,7 @@ function renderShell() {
       return;
     }
     const collapsed = shell.classList.toggle("sidebar-collapsed");
-    localStorage.setItem("vpsdeck-sidebar-collapsed", collapsed ? "1" : "0");
+    localStorage.setItem("librecp-sidebar-collapsed", collapsed ? "1" : "0");
     syncMenuButton(!collapsed);
   });
   closeBtn?.addEventListener("click", closeMobileSidebar);
@@ -525,7 +525,7 @@ function renderShell() {
       syncMenuButton(sidebar.classList.contains("open"));
     } else {
       closeMobileSidebar();
-      const collapsed = localStorage.getItem("vpsdeck-sidebar-collapsed") === "1";
+      const collapsed = localStorage.getItem("librecp-sidebar-collapsed") === "1";
       shell.classList.toggle("sidebar-collapsed", collapsed);
       syncMenuButton(!collapsed);
     }
@@ -636,7 +636,7 @@ async function boot() {
   const h = await health;
   if (h && h.version) state.version = h.version;
   if (!status) {
-    app.innerHTML = `<div class="boot"><p>Cannot reach the VPSDeck service. Check that it is running, then reload.</p></div>`;
+    app.innerHTML = `<div class="boot"><p>Cannot reach the LibreCP service. Check that it is running, then reload.</p></div>`;
     return;
   }
   if (status.setup_required) {

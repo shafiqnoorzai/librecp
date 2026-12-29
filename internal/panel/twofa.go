@@ -20,13 +20,13 @@ import (
 
 	qrcode "github.com/skip2/go-qrcode"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 const (
 	totpPeriod   = 30
 	totpDigits   = 6
-	twoFAIssuer  = "VPSDeck"
+	twoFAIssuer  = "LibreCP"
 	twoFATTL     = 5 * time.Minute
 	twoFAMaxTry  = 5
 	recoveryCode = 8

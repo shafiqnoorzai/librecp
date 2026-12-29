@@ -12,8 +12,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 type fakeHealthTransport struct {

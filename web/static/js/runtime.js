@@ -36,7 +36,7 @@ export async function api(path, opts = {}) {
   try {
     res = await fetch("/api" + path, init);
   } catch (err) {
-    throw new Error("Cannot reach the VPSDeck server. Check that the service is running.");
+    throw new Error("Cannot reach the LibreCP server. Check that the service is running.");
   }
   let data = null;
   const text = await res.text();
@@ -126,7 +126,7 @@ export function setHostInfo(host) {
 }
 
 export function setDocumentTitle(title) {
-  document.title = title ? `${title} · VPSDeck` : "VPSDeck · Server control panel";
+  document.title = title ? `${title} · LibreCP` : "LibreCP · Server control panel";
 }
 
 export function showLoading() {

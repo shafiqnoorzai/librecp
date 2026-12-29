@@ -11,7 +11,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 const (
@@ -57,7 +57,7 @@ func (s *Server) checkSiteHealth(ctx context.Context, site store.Site) store.Sit
 		res.Error = "invalid URL: " + err.Error()
 		return res
 	}
-	req.Header.Set("User-Agent", "VPSDeck-HealthCheck/1.0")
+	req.Header.Set("User-Agent", "LibreCP-HealthCheck/1.0")
 	start := time.Now()
 	resp, err := s.siteHealth.Do(req)
 	res.LatencyMS = time.Since(start).Milliseconds()

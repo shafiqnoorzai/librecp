@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func TestRestoreSiteBackupAPI(t *testing.T) {
@@ -65,7 +65,7 @@ func TestRestoreSiteBackupAPI(t *testing.T) {
 	// No restore temp/old directories left beside the site root.
 	entries, _ := os.ReadDir(cfg.WebRoot)
 	for _, e := range entries {
-		if strings.HasPrefix(e.Name(), ".vpsdeck-restore-") || strings.Contains(e.Name(), ".vpsdeck-old-") {
+		if strings.HasPrefix(e.Name(), ".librecp-restore-") || strings.Contains(e.Name(), ".librecp-old-") {
 			t.Errorf("leftover restore directory: %s", e.Name())
 		}
 	}

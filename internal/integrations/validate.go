@@ -20,7 +20,7 @@ var (
 	phpVersionRe = regexp.MustCompile(`^\d\.\d$`)
 )
 
-// AllowedDNSTypes is the set of record types VPSDeck can render.
+// AllowedDNSTypes is the set of record types LibreCP can render.
 var AllowedDNSTypes = map[string]bool{
 	"A": true, "AAAA": true, "CNAME": true, "MX": true, "TXT": true, "NS": true, "SRV": true, "CAA": true,
 }

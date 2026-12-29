@@ -180,7 +180,7 @@ type APIToken struct {
 	ExpiresAt  int64    `json:"expires_at"`
 }
 
-// CloudflareDNSRecord links a VPSDeck website to a DNS record managed in Cloudflare.
+// CloudflareDNSRecord links a LibreCP website to a DNS record managed in Cloudflare.
 type CloudflareDNSRecord struct {
 	ID               int64  `json:"id"`
 	SiteID           int64  `json:"site_id"`
@@ -188,7 +188,7 @@ type CloudflareDNSRecord struct {
 	RecordID         string `json:"record_id"`
 	Name             string `json:"name"`
 	Type             string `json:"type"`
-	CreatedByVPSDeck bool   `json:"created_by_vpsdeck"`
+	CreatedByLibreCP bool   `json:"created_by_librecp"`
 	CreatedAt        int64  `json:"created_at"`
 	UpdatedAt        int64  `json:"updated_at"`
 }
@@ -217,7 +217,7 @@ type GitRelease struct {
 	CreatedAt int64  `json:"created_at"`
 }
 
-// RemoteServer is another VPSDeck instance monitored from this panel.
+// RemoteServer is another LibreCP instance monitored from this panel.
 type RemoteServer struct {
 	ID            int64  `json:"id"`
 	Name          string `json:"name"`
@@ -232,7 +232,7 @@ type RemoteServer struct {
 	LastMetrics   string `json:"last_metrics"`
 }
 
-// CronJob is one VPSDeck-managed cron entry written to /etc/cron.d.
+// CronJob is one LibreCP-managed cron entry written to /etc/cron.d.
 type CronJob struct {
 	ID        int64  `json:"id"`
 	Name      string `json:"name"`

@@ -72,7 +72,7 @@ func TestSSHStatusAndApply(t *testing.T) {
 	if st.Port != 2222 || st.PermitRootLogin != "prohibit-password" || st.PasswordAuthentication != "no" || st.PubkeyAuthentication != "yes" {
 		t.Errorf("SSHStatusInfo wrong: %+v", st)
 	}
-	drop := filepath.Join(t.TempDir(), "99-vpsdeck.conf")
+	drop := filepath.Join(t.TempDir(), "99-librecp.conf")
 	// Non-weakening change (keep password auth + root login) needs no keys.
 	var reloaded bool
 	frOK := &fakeRunner{runFn: func(ctx context.Context, name string, args []string) ([]byte, []byte, error) {

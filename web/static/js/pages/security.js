@@ -66,7 +66,7 @@ function sshHTML() {
       </div>
       <div class="row wrap" style="margin-top:12px;gap:8px">
         <button type="button" class="btn btn-sm btn-primary" data-ssh-save>${icon("save")}Apply SSH settings</button>
-        <span class="form-note">Writes <code>/etc/ssh/sshd_config.d/99-vpsdeck.conf</code>, validates with <code>sshd -t</code>, reloads SSH and rolls back on failure. Changes that disable password/root login are refused unless root has authorized keys.</span>
+        <span class="form-note">Writes <code>/etc/ssh/sshd_config.d/99-librecp.conf</code>, validates with <code>sshd -t</code>, reloads SSH and rolls back on failure. Changes that disable password/root login are refused unless root has authorized keys.</span>
       </div>`}
     </div>
   </section>`;
@@ -91,7 +91,7 @@ function sshKeysHTML() {
       <div class="field" style="margin-top:12px">
         <label for="sshkey-new">Add a public key</label>
         <textarea class="input mono" id="sshkey-new" rows="2" placeholder="ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAA… you@laptop" autocomplete="off" spellcheck="false" style="resize:vertical"></textarea>
-        <div class="hint">Paste the contents of your public key file (for example <code>~/.ssh/id_ed25519.pub</code>). VPSDeck validates it and appends it to <code>authorized_keys</code> with 0600 permissions.</div>
+        <div class="hint">Paste the contents of your public key file (for example <code>~/.ssh/id_ed25519.pub</code>). LibreCP validates it and appends it to <code>authorized_keys</code> with 0600 permissions.</div>
       </div>
       <div class="row wrap" style="margin-top:8px;gap:8px">
         <button type="button" class="btn btn-sm btn-primary" data-sshkey-add>${icon("plus")}Add key</button>
@@ -267,7 +267,7 @@ export async function render(view) {
       const root = view.querySelector("#ssh-root").value;
       const current = security.ssh || {};
       if ((!pw && current.password_authentication !== "no") || (root !== "yes" && current.permit_root_login === "yes")) {
-        const ok = await confirmDialog({ title: "Apply SSH hardening?", message: "This can prevent password-based SSH login on the next connection. VPSDeck validates the config and refuses access-reducing changes when root has no authorized keys.", confirmText: "Apply SSH settings", danger: true });
+        const ok = await confirmDialog({ title: "Apply SSH hardening?", message: "This can prevent password-based SSH login on the next connection. LibreCP validates the config and refuses access-reducing changes when root has no authorized keys.", confirmText: "Apply SSH settings", danger: true });
         if (!ok) return;
       }
       setBusy(btn, true, "Applying…");

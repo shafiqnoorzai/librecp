@@ -45,7 +45,7 @@ function dnsPanelHTML(d) {
   const disabled = !running() ? "disabled" : "";
   let inner = "";
   if (!zoneManaged) {
-    inner += `<div class="notice" style="margin:0 20px 14px">${icon("info")}<div>VPSDeck doesn't manage the DNS zone for <strong>${esc(d.domain)}</strong> yet. Copy these records to your DNS provider, or add the domain under <a class="text-link" href="#/domains">Domains</a> and publish them here.</div></div>`;
+    inner += `<div class="notice" style="margin:0 20px 14px">${icon("info")}<div>LibreCP doesn't manage the DNS zone for <strong>${esc(d.domain)}</strong> yet. Copy these records to your DNS provider, or add the domain under <a class="text-link" href="#/domains">Domains</a> and publish them here.</div></div>`;
   }
   inner += reqs.map(reqRowHTML).join("");
   if (missingDKIM) {
@@ -148,7 +148,7 @@ function sidePanelsHTML() {
     <section class="panel">
       <div class="panel-head"><div class="panel-title-row"><div class="panel-title">TLS certificate</div><div class="panel-sub">Docker Mailserver uses manual certificates</div></div></div>
       <div class="panel-body">
-        <div class="form-note">VPSDeck generates a self-signed certificate for the mail hostname when Let's Encrypt files are not present. For trusted TLS, put <code>fullchain.pem</code> and <code>privkey.pem</code> in:</div>
+        <div class="form-note">LibreCP generates a self-signed certificate for the mail hostname when Let's Encrypt files are not present. For trusted TLS, put <code>fullchain.pem</code> and <code>privkey.pem</code> in:</div>
         <div class="stack-path" style="margin-top:9px" title="${esc(data.certs_dir || "")}">${esc(data.certs_dir || "")}</div>
         <div class="form-note" style="margin-top:9px">Place Let's Encrypt certificates in <code>/etc/letsencrypt/live/${esc(host)}/</code> before a fresh deploy, or replace the files above and restart the container. Publish the <code>mail</code> hostname so Caddy or certbot can issue a certificate for it.</div>
       </div>
@@ -197,7 +197,7 @@ function deployedHTML() {
       <div class="port-chips"><span class="port-chip">SMTP 25</span><span class="port-chip">465</span><span class="port-chip">587</span><span class="port-chip">IMAP 993</span></div>
       <div class="row">${!st.running ? `<button type="button" class="btn btn-sm btn-primary" data-mail-container-action="start">${icon("play")}Start</button>` : ""}<button type="button" class="btn btn-sm" data-mail-container-action="restart">${icon("restart")}Restart</button></div>
     </div>
-    ${d ? domainViewHTML(d) : `<div class="panel"><div class="empty"><div class="empty-icon">${icon("network")}</div><h3>Add your first mail domain</h3><p>The mail server is running. Add the domain you want to send and receive mail for, then create mailboxes and publish the DNS records VPSDeck prepares for you.</p><button type="button" class="btn btn-primary" data-add-mail-domain>${icon("plus")}Add mail domain</button></div></div>`}`;
+    ${d ? domainViewHTML(d) : `<div class="panel"><div class="empty"><div class="empty-icon">${icon("network")}</div><h3>Add your first mail domain</h3><p>The mail server is running. Add the domain you want to send and receive mail for, then create mailboxes and publish the DNS records LibreCP prepares for you.</p><button type="button" class="btn btn-primary" data-add-mail-domain>${icon("plus")}Add mail domain</button></div></div>`}`;
 }
 
 function onboardHTML() {
@@ -205,11 +205,11 @@ function onboardHTML() {
     <div class="onboard-copy">
       <span class="auth-kicker">${icon("mail")} Self-hosted email</span>
       <h2>Your own mail server, without the wiring.</h2>
-      <p>VPSDeck deploys Docker Mailserver — Postfix, Dovecot and Rspamd — then handles mailboxes, aliases, DKIM keys and DNS for you.</p>
+      <p>LibreCP deploys Docker Mailserver — Postfix, Dovecot and Rspamd — then handles mailboxes, aliases, DKIM keys and DNS for you.</p>
       <div class="onboard-points">
         <div class="onboard-point">${icon("check")}<span><strong>Full stack in one container:</strong> SMTP, IMAP, submission, spam filtering and DKIM signing.</span></div>
         <div class="onboard-point">${icon("check")}<span><strong>DNS made concrete:</strong> MX, SPF, DMARC, DKIM and host A records with copy buttons and one-click publishing to your local zone.</span></div>
-        <div class="onboard-point">${icon("check")}<span><strong>Yours to keep:</strong> mail data, state and config live under the VPSDeck data directory on your VPS.</span></div>
+        <div class="onboard-point">${icon("check")}<span><strong>Yours to keep:</strong> mail data, state and config live under the LibreCP data directory on your VPS.</span></div>
       </div>
     </div>
     <div class="onboard-form">
@@ -223,7 +223,7 @@ function onboardHTML() {
         </div>
         <div class="row" style="margin-top:18px"><button type="submit" class="btn btn-primary btn-lg btn-block" id="md-submit">${icon("power")}Deploy mail server</button></div>
       </form>
-      <div class="form-note" style="margin-top:14px">VPSDeck writes the Compose stack, generates a TLS certificate (or uses Let's Encrypt files if present) and starts <code>vpsdeck-mail</code>. Make sure outbound port 25 is open at your VPS provider and set a PTR record for the best deliverability.</div>
+      <div class="form-note" style="margin-top:14px">LibreCP writes the Compose stack, generates a TLS certificate (or uses Let's Encrypt files if present) and starts <code>librecp-mail</code>. Make sure outbound port 25 is open at your VPS provider and set a PTR record for the best deliverability.</div>
     </div>
   </div>
   <div class="steps-grid">
@@ -240,7 +240,7 @@ function openAddDomainModal() {
   </form>`;
   const m = openModal({
     title: "Add mail domain",
-    sub: "Mailboxes and aliases are grouped by domain. Adding the domain does not change DNS until you ask VPSDeck to publish the records.",
+    sub: "Mailboxes and aliases are grouped by domain. Adding the domain does not change DNS until you ask LibreCP to publish the records.",
     body,
     footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="mail-domain-save">${icon("plus")}Add domain</button>`,
   });
@@ -271,7 +271,7 @@ function openMailboxModal(domainName) {
       <div class="field span-2"><label for="mb-local">Mailbox address <span class="req">*</span></label><div class="input-suffix"><input id="mb-local" class="mono" placeholder="hello" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="64"><span>@${esc(domainName)}</span></div><div class="hint">Lowercase letters, digits, dot, dash, underscore or plus (for sub-addressing).</div></div>
       <div class="field"><label for="mb-name">Display name</label><input class="input" id="mb-name" placeholder="e.g. Shafiq Noorzai" maxlength="100"></div>
       <div class="field"><label for="mb-quota">Quota (MB)</label><input class="input" id="mb-quota" type="number" min="0" max="10485760" value="1024"><div class="hint">0 means unlimited.</div></div>
-      <div class="field span-2"><label for="mb-pass">Password</label><div class="input-group"><input class="input mono" id="mb-pass" placeholder="Leave empty to generate a strong password" autocomplete="new-password" spellcheck="false"><button type="button" class="btn btn-icon" id="mb-gen" title="Generate password" aria-label="Generate password">${icon("restart")}</button></div><div class="hint">Shown once after creation. VPSDeck does not store mailbox passwords.</div></div>
+      <div class="field span-2"><label for="mb-pass">Password</label><div class="input-group"><input class="input mono" id="mb-pass" placeholder="Leave empty to generate a strong password" autocomplete="new-password" spellcheck="false"><button type="button" class="btn btn-icon" id="mb-gen" title="Generate password" aria-label="Generate password">${icon("restart")}</button></div><div class="hint">Shown once after creation. LibreCP does not store mailbox passwords.</div></div>
     </div>
   </form>`;
   const m = openModal({
@@ -303,7 +303,7 @@ function openMailboxModal(domainName) {
       m.close();
       showCredentials({
         title: "Mailbox created",
-        sub: "Copy the password and connection details now. VPSDeck does not store the password.",
+        sub: "Copy the password and connection details now. LibreCP does not store the password.",
         rows: [
           { label: "Email", value: res.mailbox.email },
           { label: "Password", value: res.password },
@@ -360,7 +360,7 @@ function openMailboxPasswordModal(mb) {
   const body = `<form id="mbpw-form" novalidate>
     <div class="form-error" id="mbpw-error" role="alert"></div>
     <div class="notice" style="margin-bottom:14px">${icon("key")}<div>Set a new password for <strong class="mono">${esc(mb.email)}</strong>. The change applies immediately in Docker Mailserver.</div></div>
-    <div class="field"><label for="mbpw-new">New password</label><input class="input mono" id="mbpw-new" placeholder="Leave empty to generate a strong password" autocomplete="new-password" spellcheck="false"><div class="hint">8-128 characters. Shown once and never stored by VPSDeck.</div></div>
+    <div class="field"><label for="mbpw-new">New password</label><input class="input mono" id="mbpw-new" placeholder="Leave empty to generate a strong password" autocomplete="new-password" spellcheck="false"><div class="hint">8-128 characters. Shown once and never stored by LibreCP.</div></div>
   </form>`;
   const m = openModal({
     title: "Reset mailbox password",
@@ -383,7 +383,7 @@ function openMailboxPasswordModal(mb) {
           { label: "Password", value: res.password },
           { label: "IMAP", value: `${data.hostname} · port 993 · SSL/TLS` },
         ],
-        note: "Update the password in your mail client. VPSDeck does not store it.",
+        note: "Update the password in your mail client. LibreCP does not store it.",
       });
       await reload(selectedDomain);
     } catch (e) {
@@ -491,7 +491,7 @@ async function configureMailDNS(domainName, btn) {
   setBusy(btn, true, "Adding records…");
   try {
     const res = await api(`/email/domains/${encodeURIComponent(domainName)}/dns`, { method: "POST" });
-    if (res.warning) toast(`Records saved in VPSDeck, but publishing failed: ${res.warning}`, "warn");
+    if (res.warning) toast(`Records saved in LibreCP, but publishing failed: ${res.warning}`, "warn");
     if (res.errors && res.errors.length) toast(`${res.message || "DNS records update failed"} ${res.errors.slice(0, 3).join("; ")}`, "error", 9000);
     else toast(res.message || "DNS records updated.", res.created && res.created.length ? "success" : "info");
     await reload(domainName);
@@ -584,8 +584,8 @@ function paint() {
   body.innerHTML = deployedHTML();
   bindCopyButtons(body);
   if (!data.hostname) {
-    // A container can exist but no hostname setting was saved (for example created outside VPSDeck).
-    body.insertAdjacentHTML("afterbegin", `<div class="notice notice-warn" style="margin-bottom:14px">${icon("alert")}<div>The mail container exists, but VPSDeck has no mail hostname saved. Deploy again from a fresh install to configure the hostname, or set <code>mail_hostname</code> in the panel settings.</div></div>`);
+    // A container can exist but no hostname setting was saved (for example created outside LibreCP).
+    body.insertAdjacentHTML("afterbegin", `<div class="notice notice-warn" style="margin-bottom:14px">${icon("alert")}<div>The mail container exists, but LibreCP has no mail hostname saved. Deploy again from a fresh install to configure the hostname, or set <code>mail_hostname</code> in the panel settings.</div></div>`);
   }
 }
 

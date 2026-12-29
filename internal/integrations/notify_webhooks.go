@@ -40,7 +40,7 @@ func postWebhook(ctx context.Context, client *http.Client, url string, body []by
 		return err
 	}
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "VPSDeck")
+	req.Header.Set("User-Agent", "LibreCP")
 	for k, v := range headers {
 		req.Header.Set(k, v)
 	}
@@ -79,7 +79,7 @@ func SendDiscordWebhook(ctx context.Context, client *http.Client, url, text stri
 }
 
 // SendGenericWebhook posts an arbitrary JSON payload, optionally signing the
-// raw body with HMAC-SHA256 (X-VPSDeck-Signature: sha256=<hex>).
+// raw body with HMAC-SHA256 (X-LibreCP-Signature: sha256=<hex>).
 func SendGenericWebhook(ctx context.Context, client *http.Client, url, secret, event string, payload any) error {
 	body, err := json.Marshal(payload)
 	if err != nil {
@@ -87,12 +87,12 @@ func SendGenericWebhook(ctx context.Context, client *http.Client, url, secret, e
 	}
 	headers := map[string]string{}
 	if event != "" {
-		headers["X-VPSDeck-Event"] = event
+		headers["X-LibreCP-Event"] = event
 	}
 	if secret != "" {
 		mac := hmac.New(sha256.New, []byte(secret))
 		mac.Write(body)
-		headers["X-VPSDeck-Signature"] = "sha256=" + hex.EncodeToString(mac.Sum(nil))
+		headers["X-LibreCP-Signature"] = "sha256=" + hex.EncodeToString(mac.Sum(nil))
 	}
 	return postWebhook(ctx, client, url, body, headers)
 }

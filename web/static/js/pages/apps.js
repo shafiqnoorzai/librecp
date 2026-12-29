@@ -88,7 +88,7 @@ function catalogHTML() {
 
 function installedHTML() {
   if (installs.length === 0) {
-    return `<div class="panel"><div class="empty compact"><div class="empty-icon">${icon("grid")}</div><h3>No apps installed yet</h3><p>Pick an app above, enter a domain, and VPSDeck will publish it over HTTPS for you.</p></div></div>`;
+    return `<div class="panel"><div class="empty compact"><div class="empty-icon">${icon("grid")}</div><h3>No apps installed yet</h3><p>Pick an app above, enter a domain, and LibreCP will publish it over HTTPS for you.</p></div></div>`;
   }
   const rows = installs.map((inst) => {
     const app = appById(inst.app_id) || { name: inst.app_name, kind: "compose", admin_path: inst.admin_path || "/", admin_label: "Open app", glyph: (inst.app_name || "?").slice(0, 1), accent: "#16837a" };
@@ -117,7 +117,7 @@ function installedHTML() {
   }).join("");
   return `<section class="panel">
     <div class="panel-head">
-      <div class="panel-title-row"><div class="panel-title">Installed apps</div><div class="panel-sub">${installs.length} app${installs.length === 1 ? "" : "s"} deployed by VPSDeck</div></div>
+      <div class="panel-title-row"><div class="panel-title">Installed apps</div><div class="panel-sub">${installs.length} app${installs.length === 1 ? "" : "s"} deployed by LibreCP</div></div>
     </div>
     <div class="table-wrap"><table class="data app-installed-table">
       <thead><tr><th>App</th><th>Domain</th><th>Runtime</th><th>Installed</th><th class="right">Actions</th></tr></thead>
@@ -132,10 +132,10 @@ function pageHTML() {
     ? `<span class="badge badge-green" title="Detected PHP-FPM sockets">${icon("check")}PHP-FPM ${esc(installed.join(", "))}</span>`
     : `<span class="badge badge-amber" title="No PHP-FPM socket detected">${icon("alert")}PHP-FPM not installed</span>`;
   return `<div class="page-head">
-      <div><h1>App store</h1><p class="page-sub">Install WordPress, phpBB, Flarum and popular self-hosted apps in one click. VPSDeck creates the database, website config, HTTPS certificate and admin account for you.</p></div>
+      <div><h1>App store</h1><p class="page-sub">Install WordPress, phpBB, Flarum and popular self-hosted apps in one click. LibreCP creates the database, website config, HTTPS certificate and admin account for you.</p></div>
       <div class="page-actions"><button type="button" class="btn" data-refresh-apps>${icon("refresh")}Refresh</button></div>
     </div>
-    <div class="app-store-bar"><div class="row wrap" style="gap:8px">${phpBadge}<span class="badge">${icon("shield")}Automatic HTTPS</span><span class="badge">${icon("lock")}Managed by VPSDeck</span></div><span class="form-note">PHP apps install the official archive and database. Docker apps create a managed Compose stack on a local port.</span></div>
+    <div class="app-store-bar"><div class="row wrap" style="gap:8px">${phpBadge}<span class="badge">${icon("shield")}Automatic HTTPS</span><span class="badge">${icon("lock")}Managed by LibreCP</span></div><span class="form-note">PHP apps install the official archive and database. Docker apps create a managed Compose stack on a local port.</span></div>
     <section id="app-catalog" aria-label="Available apps">${catalogHTML()}</section>
     <div style="height:18px"></div>
     <div id="app-installed">${installedHTML()}</div>`;
@@ -162,7 +162,7 @@ function modalFieldsHTML(app, compatible) {
   const adminFields = hideAdmin ? "" : (isPHP
     ? `<div class="field"><label for="af-user">Admin username</label><input class="input mono" id="af-user" value="admin" maxlength="40" autocomplete="off" spellcheck="false" autocapitalize="off"><div class="hint">Lowercase letters, digits, dots, dashes or underscores.</div></div>
        ${emailField}
-       <div class="field span-2"><label for="af-password">Admin password</label><input class="input mono" id="af-password" type="text" placeholder="Leave blank to generate a strong password" autocomplete="off" spellcheck="false" autocapitalize="off"><div class="hint">Shown once after installation. VPSDeck never stores the app admin password.</div></div>`
+       <div class="field span-2"><label for="af-password">Admin password</label><input class="input mono" id="af-password" type="text" placeholder="Leave blank to generate a strong password" autocomplete="off" spellcheck="false" autocapitalize="off"><div class="hint">Shown once after installation. LibreCP never stores the app admin password.</div></div>`
     : emailField);
   return `<form id="af-form" novalidate>
       <div class="form-error" id="af-error" role="alert"></div>
@@ -177,11 +177,11 @@ function modalFieldsHTML(app, compatible) {
 
 function installNote(app) {
   if (app.kind === "php") {
-    if (app.no_admin) return `VPSDeck downloads the official single-file ${esc(app.name)} script into a new PHP site at <code>https://&lt;domain&gt;</code> with automatic HTTPS.${app.setup_hint ? " " + esc(app.setup_hint) : ""}`;
-    return `VPSDeck downloads the official ${esc(app.name)} archive, creates a dedicated MariaDB database, writes the configuration and runs the installer to create your admin account. The site is published at <code>https://&lt;domain&gt;</code> with automatic HTTPS. This usually takes 10–60 seconds.`;
+    if (app.no_admin) return `LibreCP downloads the official single-file ${esc(app.name)} script into a new PHP site at <code>https://&lt;domain&gt;</code> with automatic HTTPS.${app.setup_hint ? " " + esc(app.setup_hint) : ""}`;
+    return `LibreCP downloads the official ${esc(app.name)} archive, creates a dedicated MariaDB database, writes the configuration and runs the installer to create your admin account. The site is published at <code>https://&lt;domain&gt;</code> with automatic HTTPS. This usually takes 10–60 seconds.`;
   }
   const hint = app.setup_hint ? ` ${esc(app.setup_hint)}` : "";
-  return `VPSDeck deploys a managed Docker Compose stack using <code>${esc(app.image || "the official image")}</code>, binds it to a local loopback port and publishes it at <code>https://&lt;domain&gt;</code> through Caddy.${hint}`;
+  return `LibreCP deploys a managed Docker Compose stack using <code>${esc(app.image || "the official image")}</code>, binds it to a local loopback port and publishes it at <code>https://&lt;domain&gt;</code> through Caddy.${hint}`;
 }
 
 async function loadData() {

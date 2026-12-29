@@ -78,7 +78,7 @@ function tableAreaHTML() {
     return `<div class="panel"><div class="empty">
       <div class="empty-icon">${icon("globe")}</div>
       <h3>Bring your first website online</h3>
-      <p>Serve a static folder, a PHP application or a reverse proxy through Caddy. VPSDeck writes the config, checks it, and reloads Caddy for you.</p>
+      <p>Serve a static folder, a PHP application or a reverse proxy through Caddy. LibreCP writes the config, checks it, and reloads Caddy for you.</p>
       <button type="button" class="btn btn-primary" data-new-site>${icon("plus")}New website</button>
     </div></div>`;
   }
@@ -167,7 +167,7 @@ async function openSiteModal(site) {
       <div class="field"><label for="sf-name">Display name</label><input class="input" id="sf-name" value="${esc(s.name)}" placeholder="My website" maxlength="80"></div>
       <div class="field"><label for="sf-domain">Primary domain <span class="req">*</span></label><input class="input mono" id="sf-domain" value="${esc(s.domain)}" placeholder="example.com" required spellcheck="false" autocapitalize="off"></div>
       <div class="field span-2"><label for="sf-aliases">Domain aliases</label><input class="input mono" id="sf-aliases" value="${esc(s.aliases)}" placeholder="www.example.com, example.org" spellcheck="false" autocapitalize="off"><div class="hint">Optional, comma separated. Each alias gets its own HTTPS certificate and serves the same site.</div></div>
-      <div class="field span-2" id="field-root"><label for="sf-root">Document root</label><input class="input mono" id="sf-root" value="${esc(s.root_path)}" placeholder="${esc((pageData.web_root || "/var/www/vpsdeck") + "/example.com")}" spellcheck="false"><div class="hint">Folder served by Caddy. Leave empty to use <code>${esc(pageData.web_root || "/var/www/vpsdeck")}/&lt;domain&gt;</code>. It is created with a starter page when new.</div></div>
+      <div class="field span-2" id="field-root"><label for="sf-root">Document root</label><input class="input mono" id="sf-root" value="${esc(s.root_path)}" placeholder="${esc((pageData.web_root || "/var/www/librecp") + "/example.com")}" spellcheck="false"><div class="hint">Folder served by Caddy. Leave empty to use <code>${esc(pageData.web_root || "/var/www/librecp")}/&lt;domain&gt;</code>. It is created with a starter page when new.</div></div>
       <div class="field span-2 hidden" id="field-php"><label for="sf-php">PHP-FPM version</label><select class="input" id="sf-php">${phpOpts}</select><div class="hint" id="sf-php-hint">${phpHint}</div></div>
       <div class="field span-2 hidden" id="field-upstream"><label for="sf-upstream">Upstream address <span class="req">*</span></label><input class="input mono" id="sf-upstream" value="${esc(s.upstream)}" placeholder="127.0.0.1:3000" spellcheck="false"><div class="hint">Caddy proxies requests to this host and port. Websocket upgrades are handled automatically.</div></div>
       <div class="field"><label for="sf-tls">TLS / HTTPS</label><select class="input" id="sf-tls">
@@ -254,7 +254,7 @@ async function showConfig(site) {
   }
   const m = openModal({
     title: "Caddy config",
-    sub: `Generated for <code>${esc(site.domain)}</code>. VPSDeck rewrites this file on every change.`,
+    sub: `Generated for <code>${esc(site.domain)}</code>. LibreCP rewrites this file on every change.`,
     size: "wide",
     body: `<div class="code-head"><code>${esc(res.file)}</code><button type="button" class="btn btn-sm" data-copy="${esc(res.config)}">${icon("copy")}Copy</button></div><pre class="code-block">${esc(res.config)}</pre>`,
     footer: `<button type="button" class="btn btn-primary" data-done>Close</button>`,

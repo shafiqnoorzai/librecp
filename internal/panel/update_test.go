@@ -17,17 +17,17 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/config"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/config"
+	"github.com/shafiqnoorzai/librecp/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 func newUpdateTestServer(t *testing.T) (*Server, *testClient) {
 	t.Helper()
 	tmp := t.TempDir()
-	t.Setenv("VPSDECK_DATA_DIR", filepath.Join(tmp, "data"))
-	t.Setenv("VPSDECK_WEB_ROOT", filepath.Join(tmp, "www"))
-	t.Setenv("VPSDECK_DRY_RUN", "0")
+	t.Setenv("LIBRECP_DATA_DIR", filepath.Join(tmp, "data"))
+	t.Setenv("LIBRECP_WEB_ROOT", filepath.Join(tmp, "www"))
+	t.Setenv("LIBRECP_DRY_RUN", "0")
 	cfg := config.Load()
 	if err := os.MkdirAll(cfg.WebRoot, 0o755); err != nil {
 		t.Fatal(err)
@@ -42,7 +42,7 @@ func newUpdateTestServer(t *testing.T) (*Server, *testClient) {
 	t.Cleanup(ts.Close)
 	c := newTestClient(t, ts.URL)
 	setup := c.expect("POST", "/api/auth/setup", map[string]any{
-		"name": "Update Tester", "username": "updtest", "email": "upd@example.com", "password": "VPSDeck-Update-Test-2026!",
+		"name": "Update Tester", "username": "updtest", "email": "upd@example.com", "password": "LibreCP-Update-Test-2026!",
 	}, 201)
 	c.csrf, _ = setup["csrf"].(string)
 	return srv, c
@@ -67,7 +67,7 @@ func fakeUpdateServer(t *testing.T, opt releaseOption) *httptest.Server {
 	if opt.badSum {
 		hash = strings.Repeat("a", 64)
 	}
-	assetName := "vpsdeck-linux-" + runtime.GOARCH + ".tar.gz"
+	assetName := "librecp-linux-" + runtime.GOARCH + ".tar.gz"
 	var srv *httptest.Server
 	mux := http.NewServeMux()
 	mux.HandleFunc("/release", func(w http.ResponseWriter, r *http.Request) {
@@ -79,7 +79,7 @@ func fakeUpdateServer(t *testing.T, opt releaseOption) *httptest.Server {
 			)
 		}
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"tag_name": opt.tag, "name": "VPSDeck " + strings.TrimPrefix(opt.tag, "v"), "html_url": "https://example.invalid/release",
+			"tag_name": opt.tag, "name": "LibreCP " + strings.TrimPrefix(opt.tag, "v"), "html_url": "https://example.invalid/release",
 			"body": "Test release notes", "published_at": "2026-12-27T00:00:00Z", "assets": assets,
 		})
 	})
@@ -99,7 +99,7 @@ func makeReleaseTarGz(t *testing.T, binary []byte) []byte {
 	var buf bytes.Buffer
 	gz := gzip.NewWriter(&buf)
 	tw := tar.NewWriter(gz)
-	if err := tw.WriteHeader(&tar.Header{Name: "vpsdeck", Mode: 0o755, Size: int64(len(binary)), Typeflag: tar.TypeReg}); err != nil {
+	if err := tw.WriteHeader(&tar.Header{Name: "librecp", Mode: 0o755, Size: int64(len(binary)), Typeflag: tar.TypeReg}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := tw.Write(binary); err != nil {
@@ -119,7 +119,7 @@ func TestUpdateCheckAndApplyFlow(t *testing.T) {
 	rel := fakeUpdateServer(t, releaseOption{tag: "v9.9.9"})
 	srv.updateAPIURL = rel.URL + "/release"
 	targetDir := t.TempDir()
-	target := filepath.Join(targetDir, "vpsdeck")
+	target := filepath.Join(targetDir, "librecp")
 	if err := os.WriteFile(target, []byte("old binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -169,7 +169,7 @@ func TestUpdateCheckAndApplyFlow(t *testing.T) {
 func TestUpdateApplyFailures(t *testing.T) {
 	srv, c := newUpdateTestServer(t)
 	targetDir := t.TempDir()
-	target := filepath.Join(targetDir, "vpsdeck")
+	target := filepath.Join(targetDir, "librecp")
 	if err := os.WriteFile(target, []byte("old binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -217,7 +217,7 @@ func TestUpdateApplyFailures(t *testing.T) {
 }
 
 func TestUpdateDisabledInDryRun(t *testing.T) {
-	_, c, _ := newFileTestServer(t) // this helper sets VPSDECK_DRY_RUN=1
+	_, c, _ := newFileTestServer(t) // this helper sets LIBRECP_DRY_RUN=1
 	// Apply is rejected before any network request in dry-run mode.
 	out := c.expect("POST", "/api/update/apply", map[string]any{}, 400)
 	if msg, _ := out["error"].(string); !strings.Contains(msg, "dry-run") {

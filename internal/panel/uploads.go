@@ -20,7 +20,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 var uploadIDRe = regexp.MustCompile(`^[a-f0-9]{32}$`)
@@ -509,7 +509,7 @@ func (s *Server) handleFileUploadURL(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusBadRequest, "Invalid URL.")
 		return
 	}
-	httpReq.Header.Set("User-Agent", "VPSDeck/1.0 file uploader")
+	httpReq.Header.Set("User-Agent", "LibreCP/1.0 file uploader")
 	httpReq.Header.Set("Accept", "*/*")
 	resp, err := s.urlFetchClient().Do(httpReq)
 	if err != nil {

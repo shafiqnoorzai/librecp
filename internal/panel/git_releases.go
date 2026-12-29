@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 // gitReleaseKeep is how many release snapshots are kept per website.

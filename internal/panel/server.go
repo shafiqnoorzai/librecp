@@ -22,14 +22,14 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/config"
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
-	"github.com/shafiqnoorzai/vpsdeck/web"
+	"github.com/shafiqnoorzai/librecp/internal/config"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/system"
+	"github.com/shafiqnoorzai/librecp/web"
 )
 
-const sessionCookie = "vpsdeck_session"
+const sessionCookie = "librecp_session"
 
 // Server is the HTTP application: it owns routing, sessions and every
 // integration used by the handlers.
@@ -114,7 +114,7 @@ func New(cfg config.Config, st *store.Store, runner system.Runner, metrics *syst
 		telegramAPIURL: "https://api.telegram.org",
 		notifyUsage:    system.SystemUsage,
 		cronFile: func() string {
-			if v := strings.TrimSpace(os.Getenv("VPSDECK_CRON_FILE")); v != "" {
+			if v := strings.TrimSpace(os.Getenv("LIBRECP_CRON_FILE")); v != "" {
 				return v
 			}
 			return defaultCronFile
@@ -526,7 +526,7 @@ func (s *Server) audit(r *http.Request, action, target, status, detail string) {
 	if actor == "" {
 		actor = "system"
 	}
-	subject := fmt.Sprintf("[VPSDeck] %s · %s", action, target)
+	subject := fmt.Sprintf("[LibreCP] %s · %s", action, target)
 	body := fmt.Sprintf("Panel event\n\nActor: %s\nAction: %s\nTarget: %s\nStatus: %s\nDetail: %s\nIP: %s\nTime: %s",
 		actor, action, target, status, detail, a.IP, time.Now().Format("2006-01-02 15:04:05 MST")) + notificationTrailer()
 	s.notifyEvent("panel.event", subject, body)

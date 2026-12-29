@@ -3,15 +3,15 @@ import {
   icon, esc, toast, setBusy, showFormError, hideFormError, bindCopyButtons, initials, openModal, showCredentials, confirmDialog, fmtDateTime,
 } from "../ui.js";
 
-const ENV_SNIPPET = `# /etc/vpsdeck/vpsdeck.env
-VPSDECK_ADDR=:8080
-VPSDECK_DATA_DIR=/var/lib/vpsdeck
-VPSDECK_WEB_ROOT=/var/www/vpsdeck
-VPSDECK_CADDYFILE=/etc/caddy/Caddyfile
-VPSDECK_CADDY_SITES_DIR=/etc/caddy/vpsdeck
-VPSDECK_DNS_ZONES_DIR=/var/lib/bind/vpsdeck
-VPSDECK_DNS_CONF_DIR=/etc/bind/vpsdeck
-# VPSDECK_DRY_RUN=1   # generate configs without reloading services`;
+const ENV_SNIPPET = `# /etc/librecp/librecp.env
+LIBRECP_ADDR=:8080
+LIBRECP_DATA_DIR=/var/lib/librecp
+LIBRECP_WEB_ROOT=/var/www/librecp
+LIBRECP_CADDYFILE=/etc/caddy/Caddyfile
+LIBRECP_CADDY_SITES_DIR=/etc/caddy/librecp
+LIBRECP_DNS_ZONES_DIR=/var/lib/bind/librecp
+LIBRECP_DNS_CONF_DIR=/etc/bind/librecp
+# LIBRECP_DRY_RUN=1   # generate configs without reloading services`;
 
 function kvRows(s) {
   const rows = [
@@ -82,7 +82,7 @@ export async function render(view) {
   const theme = document.documentElement.getAttribute("data-theme") === "dark" ? "dark" : "light";
   view.innerHTML = `
     <div class="page-head">
-      <div><h1>Settings</h1><p class="page-sub">Your profile, password, appearance and the server paths VPSDeck is wired to.</p></div>
+      <div><h1>Settings</h1><p class="page-sub">Your profile, password, appearance and the server paths LibreCP is wired to.</p></div>
     </div>
     <div class="grid-2">
       <div class="stack">
@@ -169,10 +169,10 @@ export async function render(view) {
         <section class="panel">
           <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Server paths</div><div class="panel-sub">Read-only values from the running service</div></div>${s.dry_run ? `<span class="badge badge-amber">Dry-run</span>` : `<span class="badge badge-green">Live</span>`}</div>
           <div class="panel-body"><div class="kv-list">${kvRows(s)}</div></div>
-          <div class="panel-foot">${icon("info")}<span>These come from environment variables. Edit them in the service environment file and restart VPSDeck to change a path.</span></div>
+          <div class="panel-foot">${icon("info")}<span>These come from environment variables. Edit them in the service environment file and restart LibreCP to change a path.</span></div>
         </section>
         <section class="panel">
-          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Configuration reference</div><div class="panel-sub">Defaults used by <code>vpsdeck serve</code></div></div><button type="button" class="btn btn-sm" data-copy="${esc(ENV_SNIPPET)}">${icon("copy")}Copy</button></div>
+          <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Configuration reference</div><div class="panel-sub">Defaults used by <code>librecp serve</code></div></div><button type="button" class="btn btn-sm" data-copy="${esc(ENV_SNIPPET)}">${icon("copy")}Copy</button></div>
           <div class="panel-body"><pre class="code-block" style="max-height:none">${esc(ENV_SNIPPET)}</pre></div>
         </section>
       </div>
@@ -184,7 +184,7 @@ export async function render(view) {
   view.querySelectorAll("[data-set-theme]").forEach((btn) => btn.addEventListener("click", () => {
     const next = btn.dataset.setTheme;
     document.documentElement.setAttribute("data-theme", next);
-    try { localStorage.setItem("vpsdeck_theme", next); } catch (err) { /* ignore */ }
+    try { localStorage.setItem("librecp_theme", next); } catch (err) { /* ignore */ }
     view.querySelectorAll("[data-set-theme]").forEach((b) => b.classList.toggle("active", b.dataset.setTheme === next));
     document.querySelectorAll("[data-theme-toggle]").forEach((b) => { b.innerHTML = icon(next === "dark" ? "sun" : "moon"); });
     toast(`${next === "dark" ? "Dark" : "Light"} theme applied.`, "success", 1600);

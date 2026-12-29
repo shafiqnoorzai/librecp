@@ -19,8 +19,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 var appAdminUserRe = regexp.MustCompile(`^[a-z0-9][a-z0-9._-]{1,39}$`)
@@ -247,7 +247,7 @@ func dropAppDatabase(ctx context.Context, s *Server, dbName, dbUser string) {
 func (s *Server) installPHPApp(ctx context.Context, app integrations.AppDefinition, domain, title, adminUser, adminEmail, adminPass, phpVersion string) (rec store.AppInstall, creds []integrations.AppCredential, err error) {
 	// The temp directory is traversable by www-data so PHP CLI installers can
 	// read their one-time config files; the files themselves are 0600.
-	tmpDir, err := os.MkdirTemp("", "vpsdeck-app-*")
+	tmpDir, err := os.MkdirTemp("", "librecp-app-*")
 	if err != nil {
 		return rec, nil, err
 	}
@@ -510,8 +510,8 @@ func (s *Server) installComposeApp(ctx context.Context, app integrations.AppDefi
 		return rec, nil, err
 	}
 	if app.ID == "roundcube" && !s.cfg.DryRun {
-		if _, _, ierr := s.runner.Run(ctx, "", nil, s.cfg.DockerBin, "network", "inspect", "vpsdeck-mail_default"); ierr != nil {
-			return rec, nil, appError(http.StatusBadRequest, "Roundcube needs the VPSDeck mail server: deploy the mail server first (Email page) so the vpsdeck-mail network exists, then install Roundcube again.")
+		if _, _, ierr := s.runner.Run(ctx, "", nil, s.cfg.DockerBin, "network", "inspect", "librecp-mail_default"); ierr != nil {
+			return rec, nil, appError(http.StatusBadRequest, "Roundcube needs the LibreCP mail server: deploy the mail server first (Email page) so the librecp-mail network exists, then install Roundcube again.")
 		}
 	}
 	yamlText, envFile, appCreds, err := integrations.BuildAppCompose(app, slug, domain, adminEmail, secret)
@@ -582,7 +582,7 @@ func (s *Server) installComposeApp(ctx context.Context, app integrations.AppDefi
 	install := store.AppInstall{
 		AppID: app.ID, AppName: app.Name, Domain: domain, SiteID: site.ID, StackSlug: slug,
 		AdminPath: app.AdminPath, Status: "installed",
-		Detail: fmt.Sprintf("Compose stack vpsdeck-%s on 127.0.0.1:%d", slug, hostPort),
+		Detail: fmt.Sprintf("Compose stack librecp-%s on 127.0.0.1:%d", slug, hostPort),
 	}
 	saved, err := s.store.CreateAppInstall(install)
 	if err != nil {

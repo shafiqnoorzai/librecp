@@ -406,7 +406,7 @@ func writeAtomic(dir, target string, data []byte, mode os.FileMode, owner fileOw
 }
 
 func writeAtomicReader(dir, target string, r io.Reader, mode os.FileMode, owner fileOwner) error {
-	tmp, err := os.CreateTemp(dir, ".vpsdeck-*.tmp")
+	tmp, err := os.CreateTemp(dir, ".librecp-*.tmp")
 	if err != nil {
 		return err
 	}

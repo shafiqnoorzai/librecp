@@ -160,7 +160,7 @@ func TestArchiveHelpersAndExtractFile(t *testing.T) {
 	}
 	entries, _ := os.ReadDir(root)
 	for _, e := range entries {
-		if e.Name() == "bad" || strings.HasPrefix(e.Name(), ".vpsdeck-extract-") {
+		if e.Name() == "bad" || strings.HasPrefix(e.Name(), ".librecp-extract-") {
 			t.Errorf("failed extraction left %q behind", e.Name())
 		}
 	}

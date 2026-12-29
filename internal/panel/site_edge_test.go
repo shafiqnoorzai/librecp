@@ -7,7 +7,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func TestSiteEdgeSettingsAPI(t *testing.T) {
@@ -66,14 +66,14 @@ func TestSiteEdgeSettingsAPI(t *testing.T) {
 	cfgRes := c.expect("GET", "/api/sites/"+id+"/config", nil, 200)
 	conf := cfgRes["config"].(string)
 	for _, want := range []string{
-		"@vpsdeck_redir_0 path /old",
-		"redir @vpsdeck_redir_0 /new-home 301",
-		"@vpsdeck_redir_1 path /docs/*",
-		"redir @vpsdeck_redir_1 https://docs.example.com{uri} 302",
+		"@librecp_redir_0 path /old",
+		"redir @librecp_redir_0 /new-home 301",
+		"@librecp_redir_1 path /docs/*",
+		"redir @librecp_redir_1 https://docs.example.com{uri} 302",
 		`Strict-Transport-Security "max-age=31536000; includeSubDomains"`,
 		`X-Robots-Tag "noindex"`,
 		`Permissions-Policy "camera=()"`,
-		"@vpsdeck_static path *.css",
+		"@librecp_static path *.css",
 		`Cache-Control "public, max-age=604800"`,
 	} {
 		if !strings.Contains(conf, want) {
@@ -100,7 +100,7 @@ func TestSiteEdgeSettingsAPI(t *testing.T) {
 	c.expect("PUT", "/api/sites/"+id+"/edge", map[string]any{"hsts": false, "redirects": []any{}, "custom_headers": []any{}, "static_cache_ttl": 0}, 200)
 	cfgRes2 := c.expect("GET", "/api/sites/"+id+"/config", nil, 200)
 	conf2 := cfgRes2["config"].(string)
-	if strings.Contains(conf2, "vpsdeck_redir") || strings.Contains(conf2, "Strict-Transport-Security") || strings.Contains(conf2, "vpsdeck_static") {
+	if strings.Contains(conf2, "librecp_redir") || strings.Contains(conf2, "Strict-Transport-Security") || strings.Contains(conf2, "librecp_static") {
 		t.Errorf("cleared edge settings still rendered:\n%s", conf2)
 	}
 }

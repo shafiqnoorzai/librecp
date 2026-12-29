@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"strconv"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 func (s *Server) handleDockerOverview(w http.ResponseWriter, r *http.Request) {
@@ -181,7 +181,7 @@ func (s *Server) handleDeployCompose(w http.ResponseWriter, r *http.Request) {
 		s.fail(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	s.audit(r, "docker.compose.deploy", stack.Name, "success", "Compose stack deployed from VPSDeck")
+	s.audit(r, "docker.compose.deploy", stack.Name, "success", "Compose stack deployed from LibreCP")
 	msg := "Compose stack deployed."
 	if s.cfg.DryRun {
 		msg = "Dry-run: compose file validated but the stack was not started."

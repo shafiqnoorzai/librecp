@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 var ErrBackupBusy = errors.New("a backup is already running")

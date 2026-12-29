@@ -1,4 +1,4 @@
-module github.com/shafiqnoorzai/vpsdeck
+module github.com/shafiqnoorzai/librecp
 
 go 1.24.0
 

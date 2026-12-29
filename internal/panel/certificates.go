@@ -17,8 +17,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 var certNameRe = regexp.MustCompile(`^[A-Za-z0-9._-]+$`)
@@ -432,7 +432,7 @@ func moveFilePreserve(src, dst string) error {
 }
 
 // renewCaddyCertificate forces Caddy to issue a fresh certificate for one
-// storage name: the old files are moved aside, Caddy is reloaded and VPSDeck
+// storage name: the old files are moved aside, Caddy is reloaded and LibreCP
 // waits for a new certificate with a different serial number. If Caddy does
 // not deliver in time the old files are restored.
 func (s *Server) renewCaddyCertificate(ctx context.Context, name string) (certificateEntry, error) {
@@ -648,7 +648,7 @@ func (s *Server) handleRenewCertificate(w http.ResponseWriter, r *http.Request) 
 	case "":
 		s.fail(w, http.StatusBadRequest, "Provide a certificate source and name, or set all to true.")
 	default:
-		s.fail(w, http.StatusBadRequest, "This certificate is managed outside VPSDeck and cannot be renewed here.")
+		s.fail(w, http.StatusBadRequest, "This certificate is managed outside LibreCP and cannot be renewed here.")
 	}
 }
 

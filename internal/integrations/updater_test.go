@@ -40,7 +40,7 @@ func TestCompareVersions(t *testing.T) {
 
 func makeUpdateFixtures(t *testing.T, binData []byte, badChecksum bool) (*httptest.Server, []byte) {
 	t.Helper()
-	archive := makeTarGz(t, []tarEntry{{name: "vpsdeck", mode: 0o755, body: string(binData)}})
+	archive := makeTarGz(t, []tarEntry{{name: "librecp", mode: 0o755, body: string(binData)}})
 	sum := sha256.Sum256(archive)
 	hash := hex.EncodeToString(sum[:])
 	if badChecksum {
@@ -50,19 +50,19 @@ func makeUpdateFixtures(t *testing.T, binData []byte, badChecksum bool) (*httpte
 	mux := http.NewServeMux()
 	mux.HandleFunc("/release", func(w http.ResponseWriter, r *http.Request) {
 		rel := map[string]any{
-			"tag_name": "v0.5.0", "name": "VPSDeck 0.5.0", "html_url": "https://github.com/shafiqnoorzai/vpsdeck/releases/tag/v0.5.0",
+			"tag_name": "v0.5.0", "name": "LibreCP 0.5.0", "html_url": "https://github.com/shafiqnoorzai/librecp/releases/tag/v0.5.0",
 			"body": "Release notes here", "published_at": "2026-12-27T00:00:00Z",
 			"assets": []map[string]string{
-				{"name": "vpsdeck-linux-amd64.tar.gz", "browser_download_url": srv.URL + "/vpsdeck-linux-amd64.tar.gz"},
+				{"name": "librecp-linux-amd64.tar.gz", "browser_download_url": srv.URL + "/librecp-linux-amd64.tar.gz"},
 				{"name": "checksums.txt", "browser_download_url": srv.URL + "/checksums.txt"},
 			},
 		}
 		_ = json.NewEncoder(w).Encode(rel)
 	})
 	mux.HandleFunc("/checksums.txt", func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(hash + "  vpsdeck-linux-amd64.tar.gz\n"))
+		w.Write([]byte(hash + "  librecp-linux-amd64.tar.gz\n"))
 	})
-	mux.HandleFunc("/vpsdeck-linux-amd64.tar.gz", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/librecp-linux-amd64.tar.gz", func(w http.ResponseWriter, r *http.Request) {
 		w.Write(archive)
 	})
 	srv = httptest.NewServer(mux)
@@ -79,7 +79,7 @@ func TestCheckForUpdate(t *testing.T) {
 	if !info.UpdateAvailable || info.Latest != "0.5.0" || info.Current != "0.3.1" {
 		t.Errorf("unexpected info: %+v", info)
 	}
-	if info.AssetName != "vpsdeck-linux-amd64.tar.gz" || info.AssetURL != srv.URL+"/vpsdeck-linux-amd64.tar.gz" || info.ChecksumsURL != srv.URL+"/checksums.txt" {
+	if info.AssetName != "librecp-linux-amd64.tar.gz" || info.AssetURL != srv.URL+"/librecp-linux-amd64.tar.gz" || info.ChecksumsURL != srv.URL+"/checksums.txt" {
 		t.Errorf("asset URLs wrong: %+v", info)
 	}
 	if info.ReleaseURL == "" || info.Notes != "Release notes here" {
@@ -91,7 +91,7 @@ func TestCheckForUpdate(t *testing.T) {
 		t.Errorf("up-to-date check = %+v, %v", info, err)
 	}
 	// Update available but no arm64 asset in the release.
-	if _, err := CheckForUpdate(context.Background(), srv.Client(), srv.URL+"/release", "0.3.1", "arm64"); err == nil || !strings.Contains(err.Error(), "no vpsdeck-linux-arm64.tar.gz asset") {
+	if _, err := CheckForUpdate(context.Background(), srv.Client(), srv.URL+"/release", "0.3.1", "arm64"); err == nil || !strings.Contains(err.Error(), "no librecp-linux-arm64.tar.gz asset") {
 		t.Errorf("missing arch asset error = %v", err)
 	}
 	// HTTP failure and invalid tag.
@@ -118,7 +118,7 @@ func TestApplyUpdateVerifiesAndReplaces(t *testing.T) {
 		t.Fatal(err)
 	}
 	targetDir := t.TempDir()
-	target := filepath.Join(targetDir, "vpsdeck")
+	target := filepath.Join(targetDir, "librecp")
 	if err := os.WriteFile(target, []byte("old binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -136,7 +136,7 @@ func TestApplyUpdateVerifiesAndReplaces(t *testing.T) {
 		t.Errorf("target mode = %o, want 755", st.Mode().Perm())
 	}
 	entries, _ := os.ReadDir(targetDir)
-	if len(entries) != 1 || entries[0].Name() != "vpsdeck" {
+	if len(entries) != 1 || entries[0].Name() != "librecp" {
 		t.Errorf("leftover temp files in target directory: %v", entries)
 	}
 }
@@ -151,7 +151,7 @@ func TestApplyUpdateRejectsBadInputs(t *testing.T) {
 		t.Fatal(err)
 	}
 	targetDir := t.TempDir()
-	target := filepath.Join(targetDir, "vpsdeck")
+	target := filepath.Join(targetDir, "librecp")
 	if err := os.WriteFile(target, []byte("old binary"), 0o755); err != nil {
 		t.Fatal(err)
 	}
@@ -163,7 +163,7 @@ func TestApplyUpdateRejectsBadInputs(t *testing.T) {
 	}
 	srv.Close()
 
-	// Archive whose vpsdeck is not an ELF binary.
+	// Archive whose librecp is not an ELF binary.
 	srv2, _ := makeUpdateFixtures(t, []byte("just some text, not an ELF binary but long enough "+strings.Repeat("x", 2048)), false)
 	info2, _ := CheckForUpdate(context.Background(), srv2.Client(), srv2.URL+"/release", "0.3.1", "amd64")
 	if err := ApplyUpdate(context.Background(), srv2.Client(), info2, target); err == nil || !strings.Contains(err.Error(), "not a Linux ELF") {

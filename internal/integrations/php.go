@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 )
 
-// SupportedPHPVersions are the PHP-FPM versions VPSDeck can wire into Caddy.
+// SupportedPHPVersions are the PHP-FPM versions LibreCP can wire into Caddy.
 // The installed ones are detected from their running sockets at runtime.
 var SupportedPHPVersions = []string{"8.1", "8.2", "8.3", "8.4"}
 

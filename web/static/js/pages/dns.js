@@ -36,7 +36,7 @@ function chooseZone(name) {
   if (name && zoneFor(name)) return name;
   if (name === undefined && state.dnsZone && zoneFor(state.dnsZone)) return state.dnsZone;
   try {
-    const stored = localStorage.getItem("vpsdeck_dns_zone");
+    const stored = localStorage.getItem("librecp_dns_zone");
     if (stored && zoneFor(stored)) return stored;
   } catch (err) { /* ignore */ }
   return zones[0]?.domain.name || null;
@@ -95,7 +95,7 @@ async function reload(preferred) {
   selected = chooseZone(preferred ?? selected);
   if (selected) {
     state.dnsZone = selected;
-    try { localStorage.setItem("vpsdeck_dns_zone", selected); } catch (err) { /* ignore */ }
+    try { localStorage.setItem("librecp_dns_zone", selected); } catch (err) { /* ignore */ }
     history.replaceState(null, "", "#/dns?domain=" + encodeURIComponent(selected));
   }
   const select = viewEl.querySelector("#dns-zone");
@@ -125,7 +125,7 @@ function openRecordModal(record) {
   </form>`;
   const m = openModal({
     title: editing ? "Edit DNS record" : "Add DNS record",
-    sub: `Zone <code>${esc(z.domain.name)}</code>. The record is saved to VPSDeck first; apply the zone when you are ready to publish it.`,
+    sub: `Zone <code>${esc(z.domain.name)}</code>. The record is saved to LibreCP first; apply the zone when you are ready to publish it.`,
     size: "wide",
     body,
     footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="record-save">${editing ? "Save record" : "Add record"}</button>`,
@@ -253,7 +253,7 @@ export async function render(view, query) {
   selected = chooseZone(query.domain ?? null);
   if (selected) {
     state.dnsZone = selected;
-    try { localStorage.setItem("vpsdeck_dns_zone", selected); } catch (err) { /* ignore */ }
+    try { localStorage.setItem("librecp_dns_zone", selected); } catch (err) { /* ignore */ }
   }
   const zones = data.zones || [];
   view.innerHTML = `
@@ -276,7 +276,7 @@ export async function render(view, query) {
         </div>
       </div>
       <div class="section" id="dns-zone-area"></div>
-      <div class="notice dns-info">${icon("info")}<div><strong>How publishing works.</strong> Records live in VPSDeck immediately. <em>Apply zone</em> renders a BIND primary zone, checks it with <code>named-checkzone</code>, writes it to <code>${esc(data.zones_dir)}</code> and reloads BIND. If your DNS is hosted elsewhere, use <em>Export zone</em> or copy the records to your provider. Without an NS record on <code>@</code>, the zone uses <code>ns1</code> and <code>ns2</code> under the domain as its nameservers.</div></div>
+      <div class="notice dns-info">${icon("info")}<div><strong>How publishing works.</strong> Records live in LibreCP immediately. <em>Apply zone</em> renders a BIND primary zone, checks it with <code>named-checkzone</code>, writes it to <code>${esc(data.zones_dir)}</code> and reloads BIND. If your DNS is hosted elsewhere, use <em>Export zone</em> or copy the records to your provider. Without an NS record on <code>@</code>, the zone uses <code>ns1</code> and <code>ns2</code> under the domain as its nameservers.</div></div>
     `}`;
 
   data._refreshSelect = () => {
@@ -289,7 +289,7 @@ export async function render(view, query) {
     select.addEventListener("change", () => {
       selected = select.value;
       state.dnsZone = selected;
-      try { localStorage.setItem("vpsdeck_dns_zone", selected); } catch (err) { /* ignore */ }
+      try { localStorage.setItem("librecp_dns_zone", selected); } catch (err) { /* ignore */ }
       history.replaceState(null, "", "#/dns?domain=" + encodeURIComponent(selected));
       drawZone();
     });

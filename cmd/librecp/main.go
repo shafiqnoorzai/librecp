@@ -13,10 +13,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/config"
-	"github.com/shafiqnoorzai/vpsdeck/internal/panel"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/config"
+	"github.com/shafiqnoorzai/librecp/internal/panel"
+	"github.com/shafiqnoorzai/librecp/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 func main() {
@@ -31,7 +31,7 @@ func main() {
 	case "doctor":
 		runDoctor()
 	case "version", "--version", "-v":
-		fmt.Printf("VPSDeck %s\n", config.Version)
+		fmt.Printf("LibreCP %s\n", config.Version)
 	case "help", "--help", "-h":
 		usage()
 	default:
@@ -42,13 +42,13 @@ func main() {
 }
 
 func usage() {
-	fmt.Print(`VPSDeck — server control panel for Debian and Ubuntu
+	fmt.Print(`LibreCP — server control panel for Debian and Ubuntu
 
 Usage:
-  vpsdeck serve       Start the panel (default)
-  vpsdeck doctor      Check the host for required and optional dependencies
-  vpsdeck version     Print the version
-  vpsdeck help        Show this help
+  librecp serve       Start the panel (default)
+  librecp doctor      Check the host for required and optional dependencies
+  librecp version     Print the version
+  librecp help        Show this help
 
 Configuration is read from environment variables; see README.md for the full list.
 `)
@@ -82,7 +82,7 @@ func runServe() {
 
 	errCh := make(chan error, 1)
 	go func() {
-		log.Printf("VPSDeck %s listening on %s (data %s, dry-run=%v)", config.Version, cfg.Addr, cfg.DataDir, cfg.DryRun)
+		log.Printf("LibreCP %s listening on %s (data %s, dry-run=%v)", config.Version, cfg.Addr, cfg.DataDir, cfg.DryRun)
 		if err := httpSrv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 			errCh <- err
 		}
@@ -102,7 +102,7 @@ func runServe() {
 func runDoctor() {
 	cfg := config.Load()
 	runner := system.LocalRunner{}
-	fmt.Printf("VPSDeck %s doctor\n\n", config.Version)
+	fmt.Printf("LibreCP %s doctor\n\n", config.Version)
 	host := system.GetHostInfo()
 	fmt.Printf("Host      %s (%s)\n", host.Hostname, host.OS)
 	fmt.Printf("Kernel    %s / %s, %d CPUs\n", host.Kernel, host.Arch, host.CPUCores)
@@ -110,7 +110,7 @@ func runDoctor() {
 	fmt.Printf("Data dir  %s\n", cfg.DataDir)
 	fmt.Printf("Web root  %s\n\n", cfg.WebRoot)
 	if host.OSID != "debian" && host.OSID != "ubuntu" {
-		fmt.Printf("[warn] %s is not Debian or Ubuntu; VPSDeck targets Debian 12/13 and Ubuntu 22.04/24.04/26.04.\n\n", host.OS)
+		fmt.Printf("[warn] %s is not Debian or Ubuntu; LibreCP targets Debian 12/13 and Ubuntu 22.04/24.04/26.04.\n\n", host.OS)
 	}
 	u, _ := user.Current()
 	uid := ""

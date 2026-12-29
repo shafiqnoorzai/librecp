@@ -24,12 +24,12 @@ func TestRequireTwoFactorForAdmins(t *testing.T) {
 	c.expect("POST", "/api/auth/2fa/enable", map[string]any{"code": totpCodeMust(t, secret, time.Now())}, 200)
 
 	// Non-admin accounts cannot change the policy.
-	hash, _ := bcrypt.GenerateFromPassword([]byte("VPSDeck-Operator-2026!"), 11)
+	hash, _ := bcrypt.GenerateFromPassword([]byte("LibreCP-Operator-2026!"), 11)
 	if _, err := srv.store.CreateUserWithRole("op1", "op1@example.com", "Operator One", string(hash), "operator"); err != nil {
 		t.Fatal(err)
 	}
 	op := newTestClient(t, c.base)
-	opLogin := op.expect("POST", "/api/auth/login", map[string]any{"username": "op1", "password": "VPSDeck-Operator-2026!"}, 200)
+	opLogin := op.expect("POST", "/api/auth/login", map[string]any{"username": "op1", "password": "LibreCP-Operator-2026!"}, 200)
 	op.csrf, _ = opLogin["csrf"].(string)
 	op.expect("PUT", "/api/auth/2fa/require", map[string]any{"required": true}, 403)
 
@@ -45,12 +45,12 @@ func TestRequireTwoFactorForAdmins(t *testing.T) {
 
 	// A password-only login for an admin without 2FA returns a setup challenge,
 	// not a session. Create a second admin who has not enabled 2FA yet.
-	hash2, _ := bcrypt.GenerateFromPassword([]byte("VPSDeck-Admin2-2026!"), 11)
+	hash2, _ := bcrypt.GenerateFromPassword([]byte("LibreCP-Admin2-2026!"), 11)
 	if _, err := srv.store.CreateUserWithRole("admin2", "admin2@example.com", "Admin Two", string(hash2), "admin"); err != nil {
 		t.Fatal(err)
 	}
 	admin := newTestClient(t, c.base)
-	login := admin.expect("POST", "/api/auth/login", map[string]any{"username": "admin2", "password": "VPSDeck-Admin2-2026!"}, 200)
+	login := admin.expect("POST", "/api/auth/login", map[string]any{"username": "admin2", "password": "LibreCP-Admin2-2026!"}, 200)
 	if login["two_factor_setup_required"] != true || login["challenge"] == "" || login["authenticated"] == true {
 		t.Fatalf("expected a 2FA setup challenge, got %v", login)
 	}
@@ -59,7 +59,7 @@ func TestRequireTwoFactorForAdmins(t *testing.T) {
 	// Start enrollment through the challenge.
 	s := admin.expect("POST", "/api/auth/2fa/setup-challenge", map[string]any{"challenge": login["challenge"]}, 200)
 	newSecret, _ := s["secret"].(string)
-	if len(newSecret) < 20 || !strings.HasPrefix(s["otpauth_uri"].(string), "otpauth://totp/VPSDeck:") || !strings.HasPrefix(s["qr_data_url"].(string), "data:image/png;base64,") {
+	if len(newSecret) < 20 || !strings.HasPrefix(s["otpauth_uri"].(string), "otpauth://totp/LibreCP:") || !strings.HasPrefix(s["qr_data_url"].(string), "data:image/png;base64,") {
 		t.Fatalf("setup-challenge response wrong: %v", s)
 	}
 	admin.expect("POST", "/api/auth/2fa/enable-challenge", map[string]any{"challenge": login["challenge"], "code": "000000"}, 400)
@@ -78,7 +78,7 @@ func TestRequireTwoFactorForAdmins(t *testing.T) {
 
 	// Subsequent logins now use the normal TOTP verification flow.
 	next := newTestClient(t, c.base)
-	login2 := next.expect("POST", "/api/auth/login", map[string]any{"username": "admin2", "password": "VPSDeck-Admin2-2026!"}, 200)
+	login2 := next.expect("POST", "/api/auth/login", map[string]any{"username": "admin2", "password": "LibreCP-Admin2-2026!"}, 200)
 	if login2["two_factor_required"] != true || login2["two_factor_setup_required"] == true {
 		t.Fatalf("expected normal TOTP challenge after enrollment: %v", login2)
 	}
@@ -89,7 +89,7 @@ func TestRequireTwoFactorForAdmins(t *testing.T) {
 
 	// The operator (no 2FA, not an admin) still signs in directly.
 	op2 := newTestClient(t, c.base)
-	opLogin2 := op2.expect("POST", "/api/auth/login", map[string]any{"username": "op1", "password": "VPSDeck-Operator-2026!"}, 200)
+	opLogin2 := op2.expect("POST", "/api/auth/login", map[string]any{"username": "op1", "password": "LibreCP-Operator-2026!"}, 200)
 	if opLogin2["authenticated"] != true {
 		t.Errorf("operator should not be forced into 2FA: %v", opLogin2)
 	}

@@ -17,10 +17,10 @@ import (
 const secretPrefix = "enc:v1:"
 
 // loadOrCreateSecretKey returns the 32-byte master key used to encrypt secrets
-// at rest. VPSDECK_SECRET_KEY (base64/hex 32 bytes, or a passphrase hashed with
+// at rest. LIBRECP_SECRET_KEY (base64/hex 32 bytes, or a passphrase hashed with
 // SHA-256) takes precedence; otherwise <dataDir>/secret.key is created with 0600.
 func loadOrCreateSecretKey(dataDir string) ([]byte, error) {
-	if env := strings.TrimSpace(os.Getenv("VPSDECK_SECRET_KEY")); env != "" {
+	if env := strings.TrimSpace(os.Getenv("LIBRECP_SECRET_KEY")); env != "" {
 		if b, err := base64.StdEncoding.DecodeString(env); err == nil && len(b) == 32 {
 			return b, nil
 		}
@@ -118,7 +118,7 @@ func (s *Store) openSecret(stored string) (string, error) {
 	nonce, ct := raw[:gcm.NonceSize()], raw[gcm.NonceSize():]
 	plain, err := gcm.Open(nil, nonce, ct, nil)
 	if err != nil {
-		return "", errors.New("could not decrypt secret (wrong VPSDECK_SECRET_KEY or secret.key changed)")
+		return "", errors.New("could not decrypt secret (wrong LIBRECP_SECRET_KEY or secret.key changed)")
 	}
 	return string(plain), nil
 }

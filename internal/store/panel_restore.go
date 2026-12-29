@@ -13,7 +13,7 @@ import (
 const PendingRestoreFilename = "restore-pending.db"
 
 // ValidatePanelDB checks that path is a readable SQLite database containing the
-// core VPSDeck tables. It is used before staging a panel snapshot restore.
+// core LibreCP tables. It is used before staging a panel snapshot restore.
 func ValidatePanelDB(path string) error {
 	f, err := os.Open(path)
 	if err != nil {
@@ -70,7 +70,7 @@ func copyFileMode(src, dst string, mode os.FileMode) error {
 }
 
 // applyPendingPanelRestore swaps a validated staged panel DB into place before
-// the store opens the database. The previous DB is kept as vpsdeck.db.pre-restore.
+// the store opens the database. The previous DB is kept as librecp.db.pre-restore.
 func applyPendingPanelRestore(dataDir string) error {
 	pending := filepath.Join(dataDir, PendingRestoreFilename)
 	fi, err := os.Stat(pending)
@@ -88,7 +88,7 @@ func applyPendingPanelRestore(dataDir string) error {
 		_ = os.Rename(pending, pending+".invalid")
 		return nil
 	}
-	dbPath := filepath.Join(dataDir, "vpsdeck.db")
+	dbPath := filepath.Join(dataDir, "librecp.db")
 	if _, err := os.Stat(dbPath); err == nil {
 		_ = os.Remove(dbPath + ".pre-restore")
 		if err := copyFileMode(dbPath, dbPath+".pre-restore", 0o600); err != nil {

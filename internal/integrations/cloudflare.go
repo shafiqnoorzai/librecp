@@ -73,7 +73,7 @@ func (c *Cloudflare) call(ctx context.Context, method, path string, body any, ou
 	}
 	req.Header.Set("Authorization", "Bearer "+c.Token)
 	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("User-Agent", "VPSDeck")
+	req.Header.Set("User-Agent", "LibreCP")
 	resp, err := c.client().Do(req)
 	if err != nil {
 		return fmt.Errorf("Cloudflare API request failed: %w", err)

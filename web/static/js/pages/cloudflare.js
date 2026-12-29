@@ -76,7 +76,7 @@ function workspaceHTML() {
 
 function notConnectedHTML() {
   return `<section class="panel"><div class="panel-body" style="max-width:620px">
-    <p class="form-note" style="line-height:1.55">Connect a Cloudflare API token to manage DNS records and TLS settings for your zones directly from VPSDeck. Create a token in Cloudflare → My Profile → API Tokens with <strong>Zone:Read</strong>, <strong>DNS:Edit</strong> and <strong>Zone Settings:Edit</strong> permissions.</p>
+    <p class="form-note" style="line-height:1.55">Connect a Cloudflare API token to manage DNS records and TLS settings for your zones directly from LibreCP. Create a token in Cloudflare → My Profile → API Tokens with <strong>Zone:Read</strong>, <strong>DNS:Edit</strong> and <strong>Zone Settings:Edit</strong> permissions.</p>
     <div class="form-error" id="cf-token-error" role="alert" style="margin-top:12px"></div>
     <div class="field" style="margin-top:10px"><label for="cf-token">Cloudflare API token</label><input class="input mono" id="cf-token" type="password" placeholder="Paste API token" autocomplete="new-password" spellcheck="false"></div>
     <button type="button" class="btn btn-primary" data-cf-connect>${icon("shield")}Connect Cloudflare</button>
@@ -241,7 +241,7 @@ function openSiteCheckModal(res) {
   fixBtn.addEventListener("click", async () => {
     const ok = await confirmDialog({
       title: "Fix with sync?",
-      message: `VPSDeck will run the Cloudflare DNS sync now: create or update the missing/wrong records shown here and remove stale records it created.<br><span class="muted">Pre-existing records not created by VPSDeck are never deleted.</span>`,
+      message: `LibreCP will run the Cloudflare DNS sync now: create or update the missing/wrong records shown here and remove stale records it created.<br><span class="muted">Pre-existing records not created by LibreCP are never deleted.</span>`,
       confirmText: "Run sync now",
     });
     if (!ok) return;
@@ -306,7 +306,7 @@ export async function render(view) {
       } catch (ex) { setBusy(btn, false); toast(ex.message || "Could not preview Cloudflare DNS changes.", "error"); return; }
       const changes = plan.changes || [];
       if (!changes.length) {
-        toast(`Everything is in sync — no Cloudflare changes needed.${plan.kept_unmanaged ? ` Kept ${plan.kept_unmanaged} pre-existing record(s) not created by VPSDeck.` : ""}`);
+        toast(`Everything is in sync — no Cloudflare changes needed.${plan.kept_unmanaged ? ` Kept ${plan.kept_unmanaged} pre-existing record(s) not created by LibreCP.` : ""}`);
         return;
       }
       const sum = plan.summary || {};
@@ -323,7 +323,7 @@ export async function render(view) {
             if (Boolean(c.old_proxied) !== Boolean(c.proxied)) parts.push(`proxy ${c.old_proxied ? "on" : "off"} → ${c.proxied ? "on" : "off"}`);
             change = parts.length ? parts.join(" · ") : `<code class="mono">${esc(c.content || "")}</code>`;
           } else {
-            change = `<span class="muted">Delete VPSDeck-created record ${esc(c.record_id || "")}</span>`;
+            change = `<span class="muted">Delete LibreCP-created record ${esc(c.record_id || "")}</span>`;
           }
           return `<tr>
             <td><span class="cell-title">${esc(c.domain || "")}</span><div class="cell-sub mono">${esc(c.zone_name || c.zone_id || "")}</div></td>
@@ -341,7 +341,7 @@ export async function render(view) {
           ${plan.kept_unmanaged ? `<span class="badge badge-mono">Kept ${esc(String(plan.kept_unmanaged))} unmanaged</span>` : ""}
           <span class="form-note">Checked ${esc(String(plan.checked || 0))} website(s).</span>
         </div>
-        <div class="notice" style="margin-bottom:12px">${icon("info")}<div>Pre-existing A/AAAA/www records that were <strong>not created by VPSDeck</strong> are never deleted — they may be updated in place but are left untouched on cleanup. Only records VPSDeck created are deleted.</div></div>
+        <div class="notice" style="margin-bottom:12px">${icon("info")}<div>Pre-existing A/AAAA/www records that were <strong>not created by LibreCP</strong> are never deleted — they may be updated in place but are left untouched on cleanup. Only records LibreCP created are deleted.</div></div>
         ${table}
         ${(plan.errors && plan.errors.length) ? `<div class="form-error" style="margin-top:10px">Preview warnings: ${esc(plan.errors.slice(0, 3).join("; "))}</div>` : ""}
         <p class="form-note" style="margin-top:10px">Nothing has been changed yet. Review the diff, then apply.</p>`;
@@ -392,7 +392,7 @@ export async function render(view) {
       return;
     }
     if (btn.matches("[data-cf-disconnect]")) {
-      const ok = await confirmDialog({ title: "Disconnect Cloudflare?", message: "VPSDeck will forget the stored Cloudflare API token. DNS changes must then be made in the Cloudflare dashboard.", confirmText: "Disconnect", danger: true });
+      const ok = await confirmDialog({ title: "Disconnect Cloudflare?", message: "LibreCP will forget the stored Cloudflare API token. DNS changes must then be made in the Cloudflare dashboard.", confirmText: "Disconnect", danger: true });
       if (!ok) return;
       try { data = await api("/cloudflare", { method: "PUT", body: { clear_token: true } }); toast("Cloudflare disconnected."); paint(); } catch (ex) { toast(ex.message, "error"); }
       return;

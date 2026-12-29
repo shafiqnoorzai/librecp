@@ -36,14 +36,14 @@ function unavailableHTML(e) {
     <h3>${esc(e.label)} isn't ready yet</h3>
     <p>${esc(e.error || "The database client or server was not found on this server.")}</p>
     <div class="code-block" style="text-align:left;margin-top:18px">${esc(INSTALL_HINTS[e.engine] || "")}</div>
-    <p style="margin-top:14px;font-size:12.5px">VPSDeck runs as root and signs in through the local Unix socket (MariaDB) or the <code>postgres</code> system account, so no database password has to be stored.</p>
+    <p style="margin-top:14px;font-size:12.5px">LibreCP runs as root and signs in through the local Unix socket (MariaDB) or the <code>postgres</code> system account, so no database password has to be stored.</p>
   </div></div>`;
 }
 
 function databasesTableHTML(e) {
   const list = e.databases || [];
   if (list.length === 0) {
-    return `<div class="empty compact"><div class="empty-icon">${icon("database")}</div><h3>No databases yet</h3><p>Create your first database and VPSDeck adds a dedicated user with a strong password.</p><button type="button" class="btn btn-primary btn-sm" data-new-db>${icon("plus")}New database</button></div>`;
+    return `<div class="empty compact"><div class="empty-icon">${icon("database")}</div><h3>No databases yet</h3><p>Create your first database and LibreCP adds a dedicated user with a strong password.</p><button type="button" class="btn btn-primary btn-sm" data-new-db>${icon("plus")}New database</button></div>`;
   }
   return `<div class="table-wrap"><table class="data">
     <thead><tr><th>Database</th><th>Size</th>${e.engine === "postgres" ? "<th>Owner</th>" : ""}<th class="right">Actions</th></tr></thead>
@@ -87,7 +87,7 @@ function engineContentHTML(e) {
       ${databasesTableHTML(e)}
     </section>
     <section class="panel">
-      <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Users</div><div class="panel-sub">Non-system login roles. Passwords are never stored by VPSDeck.</div></div></div>
+      <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Users</div><div class="panel-sub">Non-system login roles. Passwords are never stored by LibreCP.</div></div></div>
       ${usersTableHTML(e)}
     </section>
   </div>`;
@@ -118,14 +118,14 @@ function openNewDatabaseModal() {
       <div class="field"><label for="nf-user">Username <span class="req">*</span></label><input class="input mono" id="nf-user" placeholder="my_app" autocomplete="off" spellcheck="false" autocapitalize="off" maxlength="32"><div class="hint">A dedicated login role is created for this database.</div></div>
       <div class="field span-2"><label for="nf-pass">Password <span class="req">*</span></label>
         <div class="input-group"><input class="input mono" id="nf-pass" value="${esc(randomPassword(24))}" autocomplete="off" spellcheck="false" autocapitalize="off"><button type="button" class="btn btn-icon" id="nf-gen" title="Generate another password" aria-label="Generate password">${icon("restart")}</button><button type="button" class="btn btn-icon" id="nf-copy" title="Copy password" aria-label="Copy password">${icon("copy")}</button></div>
-        <div class="hint">Shown once after creation. VPSDeck does not store database passwords. At least 8 characters.</div>
+        <div class="hint">Shown once after creation. LibreCP does not store database passwords. At least 8 characters.</div>
       </div>
       <div class="field span-2" id="nf-remote-field"><label class="check"><input type="checkbox" id="nf-remote"><span class="check-text"><span>Allow remote connections (MySQL host <code>%</code>)</span><span class="check-sub">Only enable this if the database port is protected by a firewall or private network. PostgreSQL remote access is controlled by <code>pg_hba.conf</code> and <code>listen_addresses</code>.</span></span></label></div>
     </div>
   </form>`;
   const m = openModal({
     title: "New database",
-    sub: "VPSDeck creates the database, a dedicated user and the privileges that connect them.",
+    sub: "LibreCP creates the database, a dedicated user and the privileges that connect them.",
     size: "wide",
     body,
     footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="db-create">${icon("database")}Create database</button>`,
@@ -167,7 +167,7 @@ function openNewDatabaseModal() {
       const hostRow = res.engine === "mysql" ? [{ label: "Host", value: res.remote ? "% (remote allowed)" : "localhost" }] : [];
       showCredentials({
         title: "Database created",
-        sub: "Save these credentials now. The password is not stored by VPSDeck.",
+        sub: "Save these credentials now. The password is not stored by LibreCP.",
         rows: [
           { label: "Engine", value: res.engine === "mysql" ? "MariaDB / MySQL" : "PostgreSQL" },
           { label: "Database", value: res.database },
@@ -224,7 +224,7 @@ function openResetPasswordModal(user, host) {
   const body = `<form id="pw-form" novalidate>
     <div class="form-error" id="pw-error" role="alert"></div>
     <div class="notice" style="margin-bottom:14px">${icon("key")}<div>Resetting the password for <strong class="mono">${esc(user)}</strong>${e.engine === "mysql" ? `@<span class="mono">${esc(host || "localhost")}</span>` : ""}. Existing connections keep working until they reconnect.</div></div>
-    <div class="field"><label for="pw-new">New password</label><input class="input mono" id="pw-new" placeholder="Leave empty to generate a strong password" autocomplete="off" spellcheck="false"><div class="hint">At least 8 characters. The password is shown once and not stored by VPSDeck.</div></div>
+    <div class="field"><label for="pw-new">New password</label><input class="input mono" id="pw-new" placeholder="Leave empty to generate a strong password" autocomplete="off" spellcheck="false"><div class="hint">At least 8 characters. The password is shown once and not stored by LibreCP.</div></div>
   </form>`;
   const m = openModal({
     title: "Reset user password",
@@ -243,7 +243,7 @@ function openResetPasswordModal(user, host) {
       m.close();
       showCredentials({
         title: "Password updated",
-        sub: "Copy the new password now. VPSDeck does not store it.",
+        sub: "Copy the new password now. LibreCP does not store it.",
         rows: [
           { label: "Engine", value: e.label },
           { label: "Username", value: user },

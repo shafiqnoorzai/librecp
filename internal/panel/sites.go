@@ -9,8 +9,8 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 type siteInput struct {
@@ -132,7 +132,7 @@ func (s *Server) validateSiteInput(in siteInput, existingID int64) (store.Site, 
 		}
 		if !s.cfg.AllowExternalDir {
 			if !pathWithin(root, s.cfg.WebRoot) {
-				return out, fmt.Errorf("site root must be inside %s (or enable VPSDECK_ALLOW_EXTERNAL_ROOTS)", s.cfg.WebRoot)
+				return out, fmt.Errorf("site root must be inside %s (or enable LIBRECP_ALLOW_EXTERNAL_ROOTS)", s.cfg.WebRoot)
 			}
 		}
 		out.RootPath = root
@@ -214,7 +214,7 @@ func starterHTML(name, domain string) string {
 <body>
   <main>
     <h1>%s</h1>
-    <p>This site is live on <code>%s</code> and served by VPSDeck. Replace this file in the site root to publish your own page.</p>
+    <p>This site is live on <code>%s</code> and served by LibreCP. Replace this file in the site root to publish your own page.</p>
   </main>
 </body>
 </html>

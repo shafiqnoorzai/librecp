@@ -71,7 +71,7 @@ func ListRemoteBackups(ctx context.Context, client *http.Client, cfg RemoteConfi
 		req.SetBasicAuth(cfg.User, cfg.Password)
 		req.Header.Set("Depth", "1")
 		req.Header.Set("Content-Type", "application/xml")
-		req.Header.Set("User-Agent", "VPSDeck-backup")
+		req.Header.Set("User-Agent", "LibreCP-backup")
 		resp, err := client.Do(req)
 		if err != nil {
 			return nil, fmt.Errorf("WebDAV list failed: %w", err)
@@ -161,7 +161,7 @@ func DownloadRemoteBackup(ctx context.Context, client *http.Client, cfg RemoteCo
 			return "", nil, err
 		}
 		req.SetBasicAuth(cfg.User, cfg.Password)
-		req.Header.Set("User-Agent", "VPSDeck-backup")
+		req.Header.Set("User-Agent", "LibreCP-backup")
 		resp, err := client.Do(req)
 		if err != nil {
 			return "", nil, fmt.Errorf("WebDAV download failed: %w", err)
@@ -259,7 +259,7 @@ func s3Request(ctx context.Context, client *http.Client, cfg RemoteConfig, metho
 	req.Header.Set("X-Amz-Content-Sha256", payloadHex)
 	req.Header.Set("X-Amz-Date", amzDate)
 	req.Header.Set("Authorization", auth)
-	req.Header.Set("User-Agent", "VPSDeck-backup")
+	req.Header.Set("User-Agent", "LibreCP-backup")
 	resp, err := client.Do(req)
 	if err != nil {
 		return 0, nil, fmt.Errorf("S3 request failed: %w", err)

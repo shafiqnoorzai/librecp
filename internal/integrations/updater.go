@@ -16,9 +16,9 @@ import (
 	"strings"
 )
 
-// LatestReleaseAPI is the GitHub endpoint used to look up the latest VPSDeck
+// LatestReleaseAPI is the GitHub endpoint used to look up the latest LibreCP
 // release. Tests can point CheckForUpdate at a local server instead.
-const LatestReleaseAPI = "https://api.github.com/repos/shafiqnoorzai/vpsdeck/releases/latest"
+const LatestReleaseAPI = "https://api.github.com/repos/shafiqnoorzai/librecp/releases/latest"
 
 const (
 	maxReleaseJSON    = 2 << 20
@@ -26,7 +26,7 @@ const (
 	maxChecksumsFile  = 1 << 20
 )
 
-// UpdateInfo describes the result of checking GitHub for a newer VPSDeck release.
+// UpdateInfo describes the result of checking GitHub for a newer LibreCP release.
 type UpdateInfo struct {
 	Current         string `json:"current"`
 	Latest          string `json:"latest"`
@@ -112,7 +112,7 @@ func CheckForUpdate(ctx context.Context, client *http.Client, apiURL, currentVer
 	}
 	req.Header.Set("Accept", "application/vnd.github+json")
 	req.Header.Set("X-GitHub-Api-Version", "2022-11-28")
-	req.Header.Set("User-Agent", "VPSDeck-updater")
+	req.Header.Set("User-Agent", "LibreCP-updater")
 	resp, err := client.Do(req)
 	if err != nil {
 		return info, fmt.Errorf("could not reach GitHub: %w", err)
@@ -150,7 +150,7 @@ func CheckForUpdate(ctx context.Context, client *http.Client, apiURL, currentVer
 		if goarch == "" {
 			goarch = "amd64"
 		}
-		assetName := "vpsdeck-linux-" + goarch + ".tar.gz"
+		assetName := "librecp-linux-" + goarch + ".tar.gz"
 		for _, a := range rel.Assets {
 			switch a.Name {
 			case assetName:
@@ -228,7 +228,7 @@ func replaceExecutable(targetPath string, data []byte) error {
 		return fmt.Errorf("%s is a directory", targetPath)
 	}
 	dir := filepath.Dir(targetPath)
-	tmp, err := os.CreateTemp(dir, ".vpsdeck-update-*")
+	tmp, err := os.CreateTemp(dir, ".librecp-update-*")
 	if err != nil {
 		return fmt.Errorf("cannot write next to %s: %w", targetPath, err)
 	}
@@ -261,7 +261,7 @@ func replaceExecutable(targetPath string, data []byte) error {
 }
 
 // ApplyUpdate downloads the asset from info, verifies it against the release
-// checksums.txt and atomically replaces targetPath with the new vpsdeck binary.
+// checksums.txt and atomically replaces targetPath with the new librecp binary.
 func ApplyUpdate(ctx context.Context, client *http.Client, info UpdateInfo, targetPath string) error {
 	if info.AssetURL == "" || info.ChecksumsURL == "" || info.AssetName == "" {
 		return errors.New("update information is missing download URLs")
@@ -272,7 +272,7 @@ func ApplyUpdate(ctx context.Context, client *http.Client, info UpdateInfo, targ
 	if client == nil {
 		client = http.DefaultClient
 	}
-	tmpDir, err := os.MkdirTemp("", "vpsdeck-update-*")
+	tmpDir, err := os.MkdirTemp("", "librecp-update-*")
 	if err != nil {
 		return err
 	}
@@ -281,7 +281,7 @@ func ApplyUpdate(ctx context.Context, client *http.Client, info UpdateInfo, targ
 		return err
 	}
 	checksumsPath := filepath.Join(tmpDir, "checksums.txt")
-	if _, _, err := downloadWithSHA256(ctx, client, info.ChecksumsURL, checksumsPath, "VPSDeck-updater", maxChecksumsFile); err != nil {
+	if _, _, err := downloadWithSHA256(ctx, client, info.ChecksumsURL, checksumsPath, "LibreCP-updater", maxChecksumsFile); err != nil {
 		return fmt.Errorf("download checksums: %w", err)
 	}
 	checksumData, err := os.ReadFile(checksumsPath)
@@ -294,7 +294,7 @@ func ApplyUpdate(ctx context.Context, client *http.Client, info UpdateInfo, targ
 		return fmt.Errorf("checksums.txt has no entry for %s", info.AssetName)
 	}
 	archivePath := filepath.Join(tmpDir, info.AssetName)
-	actual, size, err := downloadWithSHA256(ctx, client, info.AssetURL, archivePath, "VPSDeck-updater", maxReleaseArchive)
+	actual, size, err := downloadWithSHA256(ctx, client, info.AssetURL, archivePath, "LibreCP-updater", maxReleaseArchive)
 	if err != nil {
 		return fmt.Errorf("download %s: %w", info.AssetName, err)
 	}
@@ -305,12 +305,12 @@ func ApplyUpdate(ctx context.Context, client *http.Client, info UpdateInfo, targ
 	if err := ExtractArchive(archivePath, "tar.gz", extractDir, 0); err != nil {
 		return fmt.Errorf("unpack %s: %w", info.AssetName, err)
 	}
-	newBin, err := os.ReadFile(filepath.Join(extractDir, "vpsdeck"))
+	newBin, err := os.ReadFile(filepath.Join(extractDir, "librecp"))
 	if err != nil {
-		return fmt.Errorf("release archive has no vpsdeck binary: %w", err)
+		return fmt.Errorf("release archive has no librecp binary: %w", err)
 	}
 	if len(newBin) < 1024 {
-		return errors.New("release archive contains an unexpectedly small vpsdeck binary")
+		return errors.New("release archive contains an unexpectedly small librecp binary")
 	}
 	if len(newBin) < 4 || string(newBin[:4]) != "\x7fELF" {
 		return errors.New("release archive binary is not a Linux ELF executable")

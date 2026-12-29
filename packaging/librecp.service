@@ -1,15 +1,15 @@
 [Unit]
-Description=VPSDeck server control panel
-Documentation=https://github.com/shafiqnoorzai/vpsdeck
+Description=LibreCP server control panel
+Documentation=https://github.com/shafiqnoorzai/librecp
 After=network-online.target docker.service caddy.service mariadb.service postgresql.service named.service
 Wants=network-online.target
 
 [Service]
 Type=simple
 User=root
-WorkingDirectory=/var/lib/vpsdeck
-EnvironmentFile=-/etc/vpsdeck/vpsdeck.env
-ExecStart=/usr/local/bin/vpsdeck serve
+WorkingDirectory=/var/lib/librecp
+EnvironmentFile=-/etc/librecp/librecp.env
+ExecStart=/usr/local/bin/librecp serve
 Restart=always
 RestartSec=3
 TimeoutStopSec=20

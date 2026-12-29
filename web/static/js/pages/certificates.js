@@ -46,7 +46,7 @@ function tableHTML() {
     return `<div class="panel"><div class="empty">
       <div class="empty-icon">${icon("lock")}</div>
       <h3>No certificates found</h3>
-      <p>VPSDeck looks for Caddy-managed certificates, Certbot certificates and custom certificate files configured on websites.</p>
+      <p>LibreCP looks for Caddy-managed certificates, Certbot certificates and custom certificate files configured on websites.</p>
     </div></div>`;
   }
   if (!items.length) {

@@ -12,8 +12,8 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func TestOffsiteListDownloadAndRestore(t *testing.T) {
@@ -27,25 +27,25 @@ func TestOffsiteListDownloadAndRestore(t *testing.T) {
 			w.WriteHeader(http.StatusCreated)
 		case http.MethodPut:
 			data, _ := io.ReadAll(r.Body)
-			if !strings.HasPrefix(r.URL.Path, "/dav/vpsdeck/") {
+			if !strings.HasPrefix(r.URL.Path, "/dav/librecp/") {
 				http.Error(w, "unexpected path", 400)
 				return
 			}
-			remote[strings.TrimPrefix(r.URL.Path, "/dav/vpsdeck/")] = data
+			remote[strings.TrimPrefix(r.URL.Path, "/dav/librecp/")] = data
 			w.WriteHeader(http.StatusCreated)
 		case "PROPFIND":
 			var b strings.Builder
 			b.WriteString(`<?xml version="1.0"?><d:multistatus xmlns:d="DAV:">`)
-			b.WriteString(`<d:response><d:href>/dav/vpsdeck/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>`)
+			b.WriteString(`<d:response><d:href>/dav/librecp/</d:href><d:propstat><d:prop><d:resourcetype><d:collection/></d:resourcetype></d:prop></d:propstat></d:response>`)
 			for name, data := range remote {
-				fmt.Fprintf(&b, `<d:response><d:href>/dav/vpsdeck/%s</d:href><d:propstat><d:prop><d:getcontentlength>%d</d:getcontentlength><d:getlastmodified>Sat, 26 Dec 2026 12:00:00 GMT</d:getlastmodified><d:resourcetype/></d:prop></d:propstat></d:response>`, name, len(data))
+				fmt.Fprintf(&b, `<d:response><d:href>/dav/librecp/%s</d:href><d:propstat><d:prop><d:getcontentlength>%d</d:getcontentlength><d:getlastmodified>Sat, 26 Dec 2026 12:00:00 GMT</d:getlastmodified><d:resourcetype/></d:prop></d:propstat></d:response>`, name, len(data))
 			}
 			b.WriteString(`</d:multistatus>`)
 			w.Header().Set("Content-Type", "application/xml")
 			w.WriteHeader(207)
 			_, _ = w.Write([]byte(b.String()))
 		case http.MethodGet:
-			name := strings.TrimPrefix(r.URL.Path, "/dav/vpsdeck/")
+			name := strings.TrimPrefix(r.URL.Path, "/dav/librecp/")
 			data, ok := remote[name]
 			if !ok {
 				http.NotFound(w, r)
@@ -62,7 +62,7 @@ func TestOffsiteListDownloadAndRestore(t *testing.T) {
 	srv, c, cfg := newFileTestServer(t)
 	// Configure encrypted WebDAV off-site destination.
 	c.expect("PUT", "/api/backups/offsite", map[string]any{
-		"type": "webdav", "url": dav.URL + "/dav", "user": "u", "password": "p", "prefix": "vpsdeck", "encrypt": true, "passphrase": "offsite-pass",
+		"type": "webdav", "url": dav.URL + "/dav", "user": "u", "password": "p", "prefix": "librecp", "encrypt": true, "passphrase": "offsite-pass",
 	}, 200)
 
 	// Create a website backup archive locally, encrypt it and place it on the mock WebDAV.

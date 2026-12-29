@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 type dnsCheck struct {
@@ -35,7 +35,7 @@ type dnsCheckResult struct {
 }
 
 func serverPublicIPs() []string {
-	if env := strings.TrimSpace(os.Getenv("VPSDECK_PUBLIC_IPS")); env != "" {
+	if env := strings.TrimSpace(os.Getenv("LIBRECP_PUBLIC_IPS")); env != "" {
 		out := []string{}
 		for _, p := range strings.Split(env, ",") {
 			if p = strings.TrimSpace(p); p != "" {

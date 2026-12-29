@@ -32,7 +32,7 @@ var managedServices = []struct {
 	{"postgresql", "PostgreSQL database", false},
 	{"fail2ban", "Fail2ban", false},
 	{"ssh", "OpenSSH", false},
-	{"vpsdeck", "VPSDeck panel", true},
+	{"librecp", "LibreCP panel", true},
 }
 
 // ServiceControlActions are the only systemctl verbs the API accepts.
@@ -40,7 +40,7 @@ var ServiceControlActions = map[string]bool{
 	"start": true, "stop": true, "restart": true, "reload": true,
 }
 
-// controllableServices excludes vpsdeck itself so the panel cannot stop its own host service.
+// controllableServices excludes librecp itself so the panel cannot stop its own host service.
 var controllableServices = map[string]bool{
 	"docker": true, "caddy": true, "named": true, "mariadb": true, "postgresql": true, "fail2ban": true, "ssh": true,
 }
@@ -81,7 +81,7 @@ func Services(ctx context.Context, r Runner) []Service {
 // ControlService starts, stops, restarts or reloads a whitelisted unit.
 func ControlService(ctx context.Context, r Runner, unit, action string) (string, error) {
 	if !controllableServices[unit] {
-		return "", fmt.Errorf("service %q cannot be controlled from VPSDeck", unit)
+		return "", fmt.Errorf("service %q cannot be controlled from LibreCP", unit)
 	}
 	if !ServiceControlActions[action] {
 		return "", fmt.Errorf("unsupported action %q", action)

@@ -14,7 +14,7 @@ import (
 func TestMailDeployDryRunWritesStackAndSelfSignedCert(t *testing.T) {
 	dir := t.TempDir()
 	r := &fakeRunner{}
-	m := &Mail{Container: "vpsdeck-mail", DataDir: dir, DryRun: true, Runner: r}
+	m := &Mail{Container: "librecp-mail", DataDir: dir, DryRun: true, Runner: r}
 	if err := m.Deploy(context.Background(), "MAIL.Example.com", "postmaster@example.com"); err != nil {
 		t.Fatalf("Deploy: %v", err)
 	}
@@ -22,7 +22,7 @@ func TestMailDeployDryRunWritesStackAndSelfSignedCert(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{"container_name: vpsdeck-mail", "hostname: mail.example.com", `"465:465"`, `"993:993"`, "./certs/:/etc/ssl/mail/:ro", "dms-healthcheck", "    networks:\n      default:\n        aliases:\n          - mail.example.com\n"} {
+	for _, want := range []string{"container_name: librecp-mail", "hostname: mail.example.com", `"465:465"`, `"993:993"`, "./certs/:/etc/ssl/mail/:ro", "dms-healthcheck", "    networks:\n      default:\n        aliases:\n          - mail.example.com\n"} {
 		if !strings.Contains(string(compose), want) {
 			t.Errorf("compose file missing %q:\n%s", want, compose)
 		}
@@ -56,7 +56,7 @@ func TestMailDeployDryRunWritesStackAndSelfSignedCert(t *testing.T) {
 			t.Errorf("dry-run must not start the mail stack: %v", c.args)
 		}
 	}
-	if r.findCall("docker", "compose", "-p", "vpsdeck-mail", "config", "-q") == nil {
+	if r.findCall("docker", "compose", "-p", "librecp-mail", "config", "-q") == nil {
 		t.Error("compose config validation was not invoked")
 	}
 	if err := m.Deploy(context.Background(), "not a host", ""); err == nil {
@@ -72,7 +72,7 @@ func TestMailGenerateDKIMAndAccountCommands(t *testing.T) {
 	r.runFn = func(ctx context.Context, name string, args []string) ([]byte, []byte, error) {
 		j := joined(args)
 		switch {
-		case strings.HasPrefix(j, "inspect") && strings.Contains(j, "vpsdeck-mail"):
+		case strings.HasPrefix(j, "inspect") && strings.Contains(j, "librecp-mail"):
 			return []byte("running\n"), nil, nil
 		case strings.HasPrefix(j, "exec") && strings.Contains(j, "public.dns.txt"):
 			return []byte("v=DKIM1; k=rsa; p=ABCDEF\n"), nil, nil
@@ -81,21 +81,21 @@ func TestMailGenerateDKIMAndAccountCommands(t *testing.T) {
 		}
 		return nil, nil, nil
 	}
-	m := &Mail{Container: "vpsdeck-mail", DataDir: t.TempDir(), DryRun: false, Runner: r}
+	m := &Mail{Container: "librecp-mail", DataDir: t.TempDir(), DryRun: false, Runner: r}
 	key, err := m.GenerateDKIM(context.Background(), "example.com")
 	if err != nil || key != "v=DKIM1; k=rsa; p=ABCDEF" {
 		t.Fatalf("GenerateDKIM = %q, %v", key, err)
 	}
-	if r.findCall("exec", "vpsdeck-mail", "setup", "config", "dkim", "--force", "domain", "example.com", "selector", "mail") == nil {
+	if r.findCall("exec", "librecp-mail", "setup", "config", "dkim", "--force", "domain", "example.com", "selector", "mail") == nil {
 		t.Error("setup config dkim command not invoked with expected arguments")
 	}
 	if err := m.AddMailbox(context.Background(), "hello@example.com", "password123", 2048); err != nil {
 		t.Fatalf("AddMailbox: %v", err)
 	}
-	if r.findCall("exec", "vpsdeck-mail", "setup", "email", "add", "hello@example.com", "password123") == nil {
+	if r.findCall("exec", "librecp-mail", "setup", "email", "add", "hello@example.com", "password123") == nil {
 		t.Error("setup email add not invoked")
 	}
-	if r.findCall("exec", "vpsdeck-mail", "setup", "quota", "set", "hello@example.com", "2048M") == nil {
+	if r.findCall("exec", "librecp-mail", "setup", "quota", "set", "hello@example.com", "2048M") == nil {
 		t.Error("setup quota set not invoked")
 	}
 	if err := m.DeleteMailbox(context.Background(), "hello@example.com"); err != nil {
@@ -130,9 +130,9 @@ func TestMailGenerateDKIMAndAccountCommands(t *testing.T) {
 func TestMailOperationsRequireRunningContainer(t *testing.T) {
 	// inspect fails -> not deployed
 	r := &fakeRunner{runFn: func(ctx context.Context, name string, args []string) ([]byte, []byte, error) {
-		return nil, []byte("Error: No such object: vpsdeck-mail"), errors.New("exit status 1")
+		return nil, []byte("Error: No such object: librecp-mail"), errors.New("exit status 1")
 	}}
-	m := &Mail{Container: "vpsdeck-mail", DataDir: t.TempDir(), Runner: r}
+	m := &Mail{Container: "librecp-mail", DataDir: t.TempDir(), Runner: r}
 	st := m.Status(context.Background())
 	if st.Installed || st.Running {
 		t.Fatalf("expected not deployed, got %+v", st)
@@ -166,7 +166,7 @@ func TestMailAddMailboxQuotaFailureRollsBack(t *testing.T) {
 			return nil, nil, nil
 		}
 	}
-	m := &Mail{Container: "vpsdeck-mail", DataDir: t.TempDir(), Runner: r}
+	m := &Mail{Container: "librecp-mail", DataDir: t.TempDir(), Runner: r}
 	err := m.AddMailbox(context.Background(), "a@example.com", "password123", 512)
 	if err == nil || !strings.Contains(err.Error(), "quota could not be applied") {
 		t.Fatalf("expected quota error, got %v", err)

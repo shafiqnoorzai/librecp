@@ -9,9 +9,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 // tryPublishMailDNSCloudflare best-effort creates missing mail DNS records in
@@ -382,7 +382,7 @@ func (s *Server) handleConfigureMailDNS(w http.ResponseWriter, r *http.Request) 
 	}
 	hostname := s.mailHostname()
 	if hostname == "" {
-		s.fail(w, http.StatusBadRequest, "Deploy the mail server first so VPSDeck knows its hostname.")
+		s.fail(w, http.StatusBadRequest, "Deploy the mail server first so LibreCP knows its hostname.")
 		return
 	}
 	md, _ := s.store.MailDomainByName(domain)
@@ -436,7 +436,7 @@ func (s *Server) handleConfigureMailDNS(w http.ResponseWriter, r *http.Request) 
 
 // configureMailDNSCloudflare publishes missing mail DNS records (MX, SPF,
 // DMARC, DKIM) into the Cloudflare zone that hosts a mail domain, for domains
-// that are not managed by VPSDeck's local BIND DNS.
+// that are not managed by LibreCP's local BIND DNS.
 func (s *Server) configureMailDNSCloudflare(w http.ResponseWriter, r *http.Request, domain string, md store.MailDomain, hostname string) {
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
@@ -446,11 +446,11 @@ func (s *Server) configureMailDNSCloudflare(w http.ResponseWriter, r *http.Reque
 			s.fail(w, http.StatusBadGateway, "Could not reach Cloudflare to look up the zone for "+domain+".")
 			return
 		}
-		s.fail(w, http.StatusBadRequest, domain+" is not in Domains (VPSDeck's local DNS) and Cloudflare is not connected. Add the domain under Domains first, connect Cloudflare, or create the records shown at your DNS provider.")
+		s.fail(w, http.StatusBadRequest, domain+" is not in Domains (LibreCP's local DNS) and Cloudflare is not connected. Add the domain under Domains first, connect Cloudflare, or create the records shown at your DNS provider.")
 		return
 	}
 	if zone == nil {
-		s.fail(w, http.StatusBadRequest, domain+" is not in Domains (VPSDeck's local DNS) and no matching Cloudflare zone was found. Add the domain under Domains first, or create the records shown at your DNS provider.")
+		s.fail(w, http.StatusBadRequest, domain+" is not in Domains (LibreCP's local DNS) and no matching Cloudflare zone was found. Add the domain under Domains first, or create the records shown at your DNS provider.")
 		return
 	}
 	if !ok {
@@ -566,13 +566,13 @@ func (s *Server) handleAddMailbox(w http.ResponseWriter, r *http.Request) {
 	mb, err := s.store.CreateMailbox(store.Mailbox{Email: email, Domain: domain, LocalPart: local, DisplayName: display, QuotaMB: req.QuotaMB})
 	if err != nil {
 		_ = s.mail.DeleteMailbox(r.Context(), email)
-		s.fail(w, http.StatusInternalServerError, "Mailbox was created in Docker Mailserver but could not be saved in VPSDeck.")
+		s.fail(w, http.StatusInternalServerError, "Mailbox was created in Docker Mailserver but could not be saved in LibreCP.")
 		return
 	}
 	s.audit(r, "email.mailbox.add", email, "success", "Mailbox created")
 	writeJSON(w, http.StatusCreated, map[string]any{
 		"mailbox": mb, "password": req.Password, "generated": generated,
-		"message": "Mailbox created. Copy the password now; it is not stored by VPSDeck.",
+		"message": "Mailbox created. Copy the password now; it is not stored by LibreCP.",
 	})
 }
 
@@ -593,7 +593,7 @@ func (s *Server) handleDeleteMailbox(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.DeleteMailbox(id); err != nil {
-		s.fail(w, http.StatusInternalServerError, "Mailbox was deleted from the mail server but its VPSDeck record could not be removed.")
+		s.fail(w, http.StatusInternalServerError, "Mailbox was deleted from the mail server but its LibreCP record could not be removed.")
 		return
 	}
 	s.audit(r, "email.mailbox.delete", mb.Email, "success", "Mailbox and stored mail deleted")
@@ -638,7 +638,7 @@ func (s *Server) handleMailboxPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "email.mailbox.password", mb.Email, "success", "Mailbox password changed")
-	writeJSON(w, http.StatusOK, map[string]any{"password": req.Password, "generated": generated, "message": "Password updated. Copy it now; it is not stored by VPSDeck."})
+	writeJSON(w, http.StatusOK, map[string]any{"password": req.Password, "generated": generated, "message": "Password updated. Copy it now; it is not stored by LibreCP."})
 }
 
 func (s *Server) handleMailboxQuota(w http.ResponseWriter, r *http.Request) {
@@ -669,7 +669,7 @@ func (s *Server) handleMailboxQuota(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err := s.store.UpdateMailboxQuota(mb.ID, req.QuotaMB); err != nil {
-		s.fail(w, http.StatusInternalServerError, "Quota changed in Docker Mailserver but could not be saved in VPSDeck.")
+		s.fail(w, http.StatusInternalServerError, "Quota changed in Docker Mailserver but could not be saved in LibreCP.")
 		return
 	}
 	label := "unlimited"
@@ -762,7 +762,7 @@ func (s *Server) handleAddAlias(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, http.StatusConflict, "That alias already exists.")
 			return
 		}
-		s.fail(w, http.StatusInternalServerError, "Alias created in Docker Mailserver but could not be saved in VPSDeck.")
+		s.fail(w, http.StatusInternalServerError, "Alias created in Docker Mailserver but could not be saved in LibreCP.")
 		return
 	}
 	s.audit(r, "email.alias.add", source, "success", "Alias forwards to "+dest)

@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 type logSource struct {
@@ -27,7 +27,7 @@ type logSource struct {
 
 func (s *Server) logSources(ctx context.Context) []logSource {
 	srcs := []logSource{
-		{ID: "vpsdeck", Label: "VPSDeck panel (journal)", Group: "Panel", Kind: "journal", Units: []string{"vpsdeck"}},
+		{ID: "librecp", Label: "LibreCP panel (journal)", Group: "Panel", Kind: "journal", Units: []string{"librecp"}},
 		{ID: "caddy", Label: "Caddy web server (journal)", Group: "Web", Kind: "journal", Units: []string{"caddy"}},
 		{ID: "php-fpm", Label: "PHP-FPM error log", Group: "Web", Kind: "file", File: "/var/log/php8.4-fpm.log"},
 		{ID: "php-slow", Label: "PHP-FPM slow requests", Group: "Web", Kind: "file", File: "/var/log/php8.4-fpm-slow.log"},
@@ -96,7 +96,7 @@ func tailLogFile(path string, maxLines int) (string, error) {
 func (s *Server) handleLogs(w http.ResponseWriter, r *http.Request) {
 	source := strings.TrimSpace(r.URL.Query().Get("source"))
 	if source == "" {
-		source = "vpsdeck"
+		source = "librecp"
 	}
 	lines, err := strconv.Atoi(r.URL.Query().Get("lines"))
 	if err != nil || lines <= 0 {

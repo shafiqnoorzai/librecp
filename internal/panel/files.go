@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 type fileRootView struct {
@@ -25,8 +25,8 @@ type fileRootView struct {
 
 // fileRoots builds the list of locations the file manager may touch: the base
 // website root plus every static/PHP site's document root. Proxy sites have no
-// files to manage. Roots outside VPSDECK_WEB_ROOT are only exposed when
-// VPSDECK_ALLOW_EXTERNAL_ROOTS is enabled (the same rule used for sites).
+// files to manage. Roots outside LIBRECP_WEB_ROOT are only exposed when
+// LIBRECP_ALLOW_EXTERNAL_ROOTS is enabled (the same rule used for sites).
 func (s *Server) fileRoots() ([]fileRootView, map[string]string, error) {
 	sites, err := s.store.ListSites()
 	if err != nil {

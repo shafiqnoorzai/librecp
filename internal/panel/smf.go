@@ -45,7 +45,7 @@ func readSMFResponse(resp *http.Response) (string, error) {
 	return string(raw), nil
 }
 
-// installSMF completes the SMF web installer programmatically. VPSDeck copies
+// installSMF completes the SMF web installer programmatically. LibreCP copies
 // the bundled installer, Settings template and schema from other/ into the
 // site root, then drives install.php steps 2-5 over the live HTTPS site.
 func (s *Server) installSMF(ctx context.Context, root, domain, title, adminUser, adminEmail, adminPass, dbName, dbUser, dbPass, phpVersion, tmpDir string, uid, gid int) error {

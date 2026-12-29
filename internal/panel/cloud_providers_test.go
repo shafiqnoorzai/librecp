@@ -26,7 +26,7 @@ func TestCloudProvidersAPI(t *testing.T) {
 		_, _ = w.Write([]byte(`{"servers":[{"id":123,"name":"prod-1","status":"running","public_net":{"ipv4":{"ip":"203.0.113.10"},"ipv6":{"ip":""}},"server_type":{"name":"cx33"},"location":{"name":"fsn1"}}]}`))
 	}))
 	defer srv.Close()
-	t.Setenv("VPSDECK_HETZNER_API_URL", srv.URL)
+	t.Setenv("LIBRECP_HETZNER_API_URL", srv.URL)
 	_, c, _ := newFileTestServer(t)
 	// Initial list: providers present, none configured.
 	list := c.expect("GET", "/api/cloud-providers", nil, 200)

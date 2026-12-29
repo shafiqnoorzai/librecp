@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 // BIND renders zone files and applies them to a local BIND installation.
@@ -33,13 +33,13 @@ func RenderZone(domain string, records []store.DNSRecord, serial uint32) string 
 	domain = strings.ToLower(strings.TrimSuffix(domain, "."))
 	origin := domain + "."
 	var b strings.Builder
-	fmt.Fprintf(&b, "; Managed by VPSDeck. Manual edits will be overwritten.\n")
+	fmt.Fprintf(&b, "; Managed by LibreCP. Manual edits will be overwritten.\n")
 	fmt.Fprintf(&b, "$ORIGIN %s\n", origin)
 	fmt.Fprintf(&b, "$TTL 3600\n")
 	fmt.Fprintf(&b, "@ IN SOA ns1.%s hostmaster.%s (\n", origin, origin)
 	fmt.Fprintf(&b, "\t\t%d ; serial\n\t\t7200 ; refresh\n\t\t3600 ; retry\n\t\t1209600 ; expire\n\t\t300 ; minimum\n\t)\n", serial)
 
-	// Nameservers: use explicit NS records at the apex, or the VPSDeck default pair.
+	// Nameservers: use explicit NS records at the apex, or the LibreCP default pair.
 	var ns []string
 	for _, r := range records {
 		if strings.EqualFold(r.Type, "NS") && r.Name == "@" {
@@ -144,7 +144,7 @@ func (b *BIND) Sync(ctx context.Context, zones []ZoneInput) (SyncResult, error) 
 	}
 
 	// Stage every zone in a temp dir and validate before touching live files.
-	stage, err := os.MkdirTemp("", "vpsdeck-zones-*")
+	stage, err := os.MkdirTemp("", "librecp-zones-*")
 	if err != nil {
 		return res, err
 	}
@@ -187,11 +187,11 @@ func (b *BIND) Sync(ctx context.Context, zones []ZoneInput) (SyncResult, error) 
 		res.Files = append(res.Files, zname)
 	}
 	// BIND gets one include file with every zone declaration. The installer adds
-	// `include "/etc/bind/vpsdeck/zones.conf";` to named.conf.local, so no glob
+	// `include "/etc/bind/librecp/zones.conf";` to named.conf.local, so no glob
 	// support is needed from BIND.
 	sort.Strings(domains)
 	var conf strings.Builder
-	conf.WriteString("// Managed by VPSDeck. Regenerated whenever DNS zones are applied.\n")
+	conf.WriteString("// Managed by LibreCP. Regenerated whenever DNS zones are applied.\n")
 	for _, domain := range domains {
 		fmt.Fprintf(&conf, "zone %q {\n\ttype primary;\n\tfile %q;\n};\n", domain, filepath.Join(b.ZoneDir, "db."+domain))
 	}

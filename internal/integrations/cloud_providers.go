@@ -21,7 +21,7 @@ type CloudProviderInfo struct {
 	ConsoleURL string `json:"console_url"`
 }
 
-// GenericCloudProviders lists the providers VPSDeck can manage with an API token.
+// GenericCloudProviders lists the providers LibreCP can manage with an API token.
 func GenericCloudProviders() []CloudProviderInfo {
 	return []CloudProviderInfo{
 		{ID: "hetzner", Name: "Hetzner Cloud", TokenHint: "Read & Write API token from Hetzner Console → Security → API tokens", TokenURL: "https://console.hetzner.cloud/", ConsoleURL: "https://console.hetzner.cloud/"},
@@ -57,13 +57,13 @@ func NewCloudAPI(provider, token string) *CloudAPI {
 	base, env := "", ""
 	switch provider {
 	case "hetzner":
-		base, env = "https://api.hetzner.cloud/v1", "VPSDECK_HETZNER_API_URL"
+		base, env = "https://api.hetzner.cloud/v1", "LIBRECP_HETZNER_API_URL"
 	case "digitalocean":
-		base, env = "https://api.digitalocean.com/v2", "VPSDECK_DIGITALOCEAN_API_URL"
+		base, env = "https://api.digitalocean.com/v2", "LIBRECP_DIGITALOCEAN_API_URL"
 	case "vultr":
-		base, env = "https://api.vultr.com/v2", "VPSDECK_VULTR_API_URL"
+		base, env = "https://api.vultr.com/v2", "LIBRECP_VULTR_API_URL"
 	case "linode":
-		base, env = "https://api.linode.com/v4", "VPSDECK_LINODE_API_URL"
+		base, env = "https://api.linode.com/v4", "LIBRECP_LINODE_API_URL"
 	}
 	if v := strings.TrimSpace(os.Getenv(env)); v != "" && env != "" {
 		base = v
@@ -108,7 +108,7 @@ func (c *CloudAPI) do(ctx context.Context, method, path string, body any, out an
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
 	}
-	req.Header.Set("User-Agent", "VPSDeck")
+	req.Header.Set("User-Agent", "LibreCP")
 	client := c.Client
 	if client == nil {
 		client = &http.Client{Timeout: 25 * time.Second}

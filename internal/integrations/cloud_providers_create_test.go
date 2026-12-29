@@ -21,7 +21,7 @@ type cpFixture struct {
 func TestCloudProviderOptionsCreateDelete(t *testing.T) {
 	fixtures := []cpFixture{
 		{
-			provider: "hetzner", env: "VPSDECK_HETZNER_API_URL",
+			provider: "hetzner", env: "LIBRECP_HETZNER_API_URL",
 			routes: map[string]string{
 				"GET /locations":    `{"locations":[{"name":"fsn1","city":"Falkenstein","country":"DE"}]}`,
 				"GET /server_types": `{"server_types":[{"name":"cx33","cores":4,"memory":8,"disk":80,"prices":[{"location":"fsn1","price_monthly":{"net":"8.49"}}]}]}`,
@@ -33,7 +33,7 @@ func TestCloudProviderOptionsCreateDelete(t *testing.T) {
 			wantName:   "new-1", wantIP: "203.0.113.50",
 		},
 		{
-			provider: "digitalocean", env: "VPSDECK_DIGITALOCEAN_API_URL",
+			provider: "digitalocean", env: "LIBRECP_DIGITALOCEAN_API_URL",
 			routes: map[string]string{
 				"GET /regions":      `{"regions":[{"slug":"fra1","name":"Frankfurt 1","available":true}]}`,
 				"GET /sizes":        `{"sizes":[{"slug":"s-2vcpu-4gb","vcpus":2,"memory":4096,"disk":80,"price_monthly":24,"available":true}]}`,
@@ -45,7 +45,7 @@ func TestCloudProviderOptionsCreateDelete(t *testing.T) {
 			wantName:   "new-do", wantIP: "",
 		},
 		{
-			provider: "vultr", env: "VPSDECK_VULTR_API_URL",
+			provider: "vultr", env: "LIBRECP_VULTR_API_URL",
 			routes: map[string]string{
 				"GET /regions":  `{"regions":[{"id":"ams","city":"Amsterdam","country":"NL"}]}`,
 				"GET /plans":    `{"plans":[{"id":"vc2-1c-1gb","vcpu_count":1,"ram":1024,"disk":25,"monthly_cost":6,"type":"vc2"}]}`,
@@ -57,7 +57,7 @@ func TestCloudProviderOptionsCreateDelete(t *testing.T) {
 			wantName:   "new-v", wantIP: "",
 		},
 		{
-			provider: "linode", env: "VPSDECK_LINODE_API_URL",
+			provider: "linode", env: "LIBRECP_LINODE_API_URL",
 			routes: map[string]string{
 				"GET /regions":            `{"data":[{"id":"eu-central","label":"Frankfurt, DE","capabilities":["Linodes"]}]}`,
 				"GET /linode/types":       `{"data":[{"id":"g6-standard-2","label":"Linode 4GB","vcpus":2,"memory":4096,"disk":81920,"price":{"monthly":24}}]}`,

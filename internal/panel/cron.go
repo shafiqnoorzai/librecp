@@ -11,10 +11,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
-const defaultCronFile = "/etc/cron.d/vpsdeck-managed"
+const defaultCronFile = "/etc/cron.d/librecp-managed"
 
 var cronPartRe = regexp.MustCompile(`^(\*|\d+|\d+-\d+)(/\d+)?$`)
 
@@ -83,8 +83,8 @@ func validateCronJob(name, schedule, command string) (string, string, string, er
 
 func renderCronFile(jobs []store.CronJob) string {
 	var b strings.Builder
-	b.WriteString("# Managed by VPSDeck — do not edit manually; changes are overwritten.\n")
-	b.WriteString("# Cron jobs run as root. Manage them in VPSDeck → System → Cron.\n\n")
+	b.WriteString("# Managed by LibreCP — do not edit manually; changes are overwritten.\n")
+	b.WriteString("# Cron jobs run as root. Manage them in LibreCP → System → Cron.\n\n")
 	for _, j := range jobs {
 		status := ""
 		prefix := ""
@@ -107,7 +107,7 @@ func writeCronFile(path string, jobs []store.CronJob) error {
 	if err := os.MkdirAll(dir, 0o755); err != nil {
 		return err
 	}
-	tmp, err := os.CreateTemp(dir, ".vpsdeck-cron-*")
+	tmp, err := os.CreateTemp(dir, ".librecp-cron-*")
 	if err != nil {
 		return err
 	}

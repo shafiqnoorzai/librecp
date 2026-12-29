@@ -30,8 +30,8 @@ func TestWebhookNotificationChannelsAndPanelEvents(t *testing.T) {
 				lastDiscord = obj
 			case "webhook":
 				lastGeneric = obj
-				lastSig = r.Header.Get("X-VPSDeck-Signature")
-				lastEvent = r.Header.Get("X-VPSDeck-Event")
+				lastSig = r.Header.Get("X-LibreCP-Signature")
+				lastEvent = r.Header.Get("X-LibreCP-Event")
 			}
 			mu.Unlock()
 			w.WriteHeader(204)
@@ -79,13 +79,13 @@ func TestWebhookNotificationChannelsAndPanelEvents(t *testing.T) {
 	if counts["slack"] != 1 || counts["discord"] != 1 || counts["webhook"] != 1 {
 		t.Errorf("webhook test counts wrong: %v", counts)
 	}
-	if !strings.Contains(lastSlack["text"].(string), "VPSDeck test notification") {
+	if !strings.Contains(lastSlack["text"].(string), "LibreCP test notification") {
 		t.Errorf("Slack test text wrong: %v", lastSlack)
 	}
-	if !strings.Contains(lastDiscord["content"].(string), "VPSDeck test notification") {
+	if !strings.Contains(lastDiscord["content"].(string), "LibreCP test notification") {
 		t.Errorf("Discord test text wrong: %v", lastDiscord)
 	}
-	if lastEvent != "test" || !strings.HasPrefix(lastSig, "sha256=") || lastGeneric["source"] != "vpsdeck" || lastGeneric["event"] != "test" {
+	if lastEvent != "test" || !strings.HasPrefix(lastSig, "sha256=") || lastGeneric["source"] != "librecp" || lastGeneric["event"] != "test" {
 		t.Errorf("generic webhook payload wrong: event=%q sig=%q body=%v", lastEvent, lastSig, lastGeneric)
 	}
 	mu.Unlock()
@@ -112,7 +112,7 @@ func TestWebhookNotificationChannelsAndPanelEvents(t *testing.T) {
 				t.Errorf("panel event header = %q, want panel.event", ev)
 			}
 			subj, _ := body["subject"].(string)
-			if !strings.HasPrefix(subj, "[VPSDeck]") {
+			if !strings.HasPrefix(subj, "[LibreCP]") {
 				t.Errorf("panel event subject wrong: %v", body)
 			}
 			if !strings.HasPrefix(sig, "sha256=") {

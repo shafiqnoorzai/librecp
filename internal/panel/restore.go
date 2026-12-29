@@ -16,8 +16,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 type restoreBackupRequest struct {
@@ -122,9 +122,9 @@ func (s *Server) handleRestoreBackup(w http.ResponseWriter, r *http.Request) {
 			s.fail(w, http.StatusBadRequest, "Panel restore failed: "+err.Error())
 			return
 		}
-		msg := "Panel restore staged. Restart VPSDeck to apply it."
+		msg := "Panel restore staged. Restart LibreCP to apply it."
 		if restarting {
-			msg = "Panel restore staged; VPSDeck is restarting to apply the restored database."
+			msg = "Panel restore staged; LibreCP is restarting to apply the restored database."
 		}
 		s.audit(r, "backup.restore", "panel state", "success", "Staged panel snapshot from "+b.Filename+"; safety backup "+safety.Filename)
 		writeJSON(w, http.StatusOK, map[string]any{
@@ -136,7 +136,7 @@ func (s *Server) handleRestoreBackup(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// extractPanelDBFromArchive pulls vpsdeck.db out of a panel snapshot archive
+// extractPanelDBFromArchive pulls librecp.db out of a panel snapshot archive
 // into a temp file inside the data directory and validates it.
 func (s *Server) extractPanelDBFromArchive(archivePath string) (string, error) {
 	f, err := os.Open(archivePath)
@@ -170,7 +170,7 @@ func (s *Server) extractPanelDBFromArchive(archivePath string) (string, error) {
 		if hdr.Typeflag != tar.TypeReg {
 			continue
 		}
-		if filepath.Base(hdr.Name) != "vpsdeck.db" {
+		if filepath.Base(hdr.Name) != "librecp.db" {
 			continue
 		}
 		if hdr.Size <= 0 || hdr.Size > maxDB {
@@ -192,7 +192,7 @@ func (s *Server) extractPanelDBFromArchive(archivePath string) (string, error) {
 	}
 	if !found {
 		os.Remove(tmpName)
-		return "", fmt.Errorf("archive does not contain vpsdeck.db; is this a panel snapshot backup?")
+		return "", fmt.Errorf("archive does not contain librecp.db; is this a panel snapshot backup?")
 	}
 	if err := os.Chmod(tmpName, 0o600); err != nil {
 		os.Remove(tmpName)
@@ -231,7 +231,7 @@ func (s *Server) stagePanelRestoreArchive(archivePath string) (store.Backup, boo
 	restarting := false
 	if !s.cfg.DryRun {
 		if err := s.schedulePanelRestart(); err != nil {
-			return safety, false, fmt.Errorf("restore staged, but automatic restart failed (%v); restart VPSDeck manually to apply it", err)
+			return safety, false, fmt.Errorf("restore staged, but automatic restart failed (%v); restart LibreCP manually to apply it", err)
 		}
 		restarting = true
 	}
@@ -306,7 +306,7 @@ func swapSiteRootFromArchive(archive string, site store.Site) error {
 		return errors.New("site root is not a regular directory")
 	}
 	parent := filepath.Dir(root)
-	tmp, err := os.MkdirTemp(parent, ".vpsdeck-restore-*")
+	tmp, err := os.MkdirTemp(parent, ".librecp-restore-*")
 	if err != nil {
 		return fmt.Errorf("could not create restore directory: %w", err)
 	}
@@ -329,7 +329,7 @@ func swapSiteRootFromArchive(archive string, site store.Site) error {
 	if err := chownTree(tmp, uid, gid); err != nil {
 		return fmt.Errorf("could not set restored file ownership: %w", err)
 	}
-	old := root + ".vpsdeck-old-" + strconv.FormatInt(time.Now().UnixNano(), 10)
+	old := root + ".librecp-old-" + strconv.FormatInt(time.Now().UnixNano(), 10)
 	if err := os.Rename(root, old); err != nil {
 		return fmt.Errorf("could not move the current site aside: %w", err)
 	}

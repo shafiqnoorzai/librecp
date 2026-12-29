@@ -292,7 +292,7 @@ func TestExtractZip(t *testing.T) {
 }
 
 func TestDownloadAppArchive(t *testing.T) {
-	payload := []byte(strings.Repeat("vpsdeck", 100))
+	payload := []byte(strings.Repeat("librecp", 100))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch r.URL.Path {
 		case "/ok":

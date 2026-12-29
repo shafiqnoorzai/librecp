@@ -13,7 +13,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func (s *Server) backupsDir() string { return filepath.Join(s.cfg.DataDir, "backups") }
@@ -126,7 +126,7 @@ func (s *Server) createPanelBackup(auto bool) (store.Backup, error) {
 		return err
 	}
 	meta, _ := json.MarshalIndent(map[string]any{
-		"product": "VPSDeck", "version": version(), "created_at": time.Now().UTC().Format(time.RFC3339),
+		"product": "LibreCP", "version": version(), "created_at": time.Now().UTC().Format(time.RFC3339),
 		"note": "Contains the panel database snapshot. Website files are backed up separately.",
 	}, "", "  ")
 	if err := tw.WriteHeader(&tar.Header{Name: "metadata.json", Mode: 0o600, Size: int64(len(meta)), ModTime: time.Now()}); err != nil {
@@ -137,7 +137,7 @@ func (s *Server) createPanelBackup(auto bool) (store.Backup, error) {
 		f.Close()
 		return store.Backup{}, err
 	}
-	if err := addFile("vpsdeck.db", snapPath); err != nil {
+	if err := addFile("librecp.db", snapPath); err != nil {
 		f.Close()
 		return store.Backup{}, err
 	}

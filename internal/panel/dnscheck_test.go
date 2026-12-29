@@ -66,9 +66,9 @@ func TestDNSCheckHelpers(t *testing.T) {
 		t.Errorf("SPF missing for website domain should warn = %+v", c)
 	}
 	// Public IPs override.
-	t.Setenv("VPSDECK_PUBLIC_IPS", "203.0.113.1, 2001:db8::1")
+	t.Setenv("LIBRECP_PUBLIC_IPS", "203.0.113.1, 2001:db8::1")
 	if got := serverPublicIPs(); len(got) != 2 || got[0] != "203.0.113.1" || got[1] != "2001:db8::1" {
 		t.Errorf("serverPublicIPs env override = %v", got)
 	}
-	os.Unsetenv("VPSDECK_PUBLIC_IPS")
+	os.Unsetenv("LIBRECP_PUBLIC_IPS")
 }

@@ -38,7 +38,7 @@ func TestTOTPRFCVectorsAndRecoveryCodes(t *testing.T) {
 	if VerifyTOTP(secret, code59, time.Unix(59+90, 0)) {
 		t.Error("VerifyTOTP accepted a code three periods away")
 	}
-	if uri := TwoFactorURI("admin", secret); !strings.HasPrefix(uri, "otpauth://totp/VPSDeck:admin?") || !strings.Contains(uri, "secret="+secret) || !strings.Contains(uri, "issuer=VPSDeck") {
+	if uri := TwoFactorURI("admin", secret); !strings.HasPrefix(uri, "otpauth://totp/LibreCP:admin?") || !strings.Contains(uri, "secret="+secret) || !strings.Contains(uri, "issuer=LibreCP") {
 		t.Errorf("TwoFactorURI = %q", uri)
 	}
 
@@ -87,7 +87,7 @@ func TestTwoFactorAPIFlow(t *testing.T) {
 	// Start setup -> secret + otpauth URI.
 	setup := c.expect("POST", "/api/auth/2fa/setup", map[string]any{}, 200)
 	secret, _ := setup["secret"].(string)
-	if len(secret) < 20 || !strings.HasPrefix(setup["otpauth_uri"].(string), "otpauth://totp/VPSDeck:filetest?") {
+	if len(secret) < 20 || !strings.HasPrefix(setup["otpauth_uri"].(string), "otpauth://totp/LibreCP:filetest?") {
 		t.Fatalf("setup response wrong: %v", setup)
 	}
 	qr, _ := setup["qr_data_url"].(string)
@@ -113,7 +113,7 @@ func TestTwoFactorAPIFlow(t *testing.T) {
 
 	// Password login now returns a challenge instead of a session.
 	fresh := newTestClient(t, ip)
-	login := fresh.expect("POST", "/api/auth/login", map[string]any{"username": "filetest", "password": "VPSDeck-File-Test-2026!", "remember": true}, 200)
+	login := fresh.expect("POST", "/api/auth/login", map[string]any{"username": "filetest", "password": "LibreCP-File-Test-2026!", "remember": true}, 200)
 	if login["two_factor_required"] != true || login["challenge"] == "" {
 		t.Fatalf("login did not require 2FA: %v", login)
 	}
@@ -135,7 +135,7 @@ func TestTwoFactorAPIFlow(t *testing.T) {
 	fresh2.expect("POST", "/api/auth/2fa", map[string]any{"challenge": login["challenge"], "code": totpCodeMust(t, secret, time.Now())}, 401)
 
 	// Recovery code login: consumes exactly one code.
-	login2 := fresh2.expect("POST", "/api/auth/login", map[string]any{"username": "filetest", "password": "VPSDeck-File-Test-2026!"}, 200)
+	login2 := fresh2.expect("POST", "/api/auth/login", map[string]any{"username": "filetest", "password": "LibreCP-File-Test-2026!"}, 200)
 	verify2 := fresh2.expect("POST", "/api/auth/2fa", map[string]any{"challenge": login2["challenge"], "code": rec1}, 200)
 	if verify2["authenticated"] != true {
 		t.Fatalf("recovery code login failed: %v", verify2)
@@ -147,20 +147,20 @@ func TestTwoFactorAPIFlow(t *testing.T) {
 	}
 	// Reusing the consumed recovery code fails.
 	fresh3 := newTestClient(t, ip)
-	login3 := fresh3.expect("POST", "/api/auth/login", map[string]any{"username": "filetest", "password": "VPSDeck-File-Test-2026!"}, 200)
+	login3 := fresh3.expect("POST", "/api/auth/login", map[string]any{"username": "filetest", "password": "LibreCP-File-Test-2026!"}, 200)
 	fresh3.expect("POST", "/api/auth/2fa", map[string]any{"challenge": login3["challenge"], "code": rec1}, 401)
 
 	// Disable requires password + valid code.
 	c.expect("POST", "/api/auth/2fa/disable", map[string]any{"password": "wrong", "code": totpCodeMust(t, secret, time.Now())}, 400)
-	c.expect("POST", "/api/auth/2fa/disable", map[string]any{"password": "VPSDeck-File-Test-2026!", "code": "000000"}, 400)
-	c.expect("POST", "/api/auth/2fa/disable", map[string]any{"password": "VPSDeck-File-Test-2026!", "code": totpCodeMust(t, secret, time.Now())}, 200)
+	c.expect("POST", "/api/auth/2fa/disable", map[string]any{"password": "LibreCP-File-Test-2026!", "code": "000000"}, 400)
+	c.expect("POST", "/api/auth/2fa/disable", map[string]any{"password": "LibreCP-File-Test-2026!", "code": totpCodeMust(t, secret, time.Now())}, 200)
 	st = c.expect("GET", "/api/auth/2fa", nil, 200)
 	if st["enabled"] != false {
 		t.Errorf("2FA still enabled after disable: %v", st)
 	}
 	// Login works directly again after disabling.
 	fresh4 := newTestClient(t, ip)
-	login4 := fresh4.expect("POST", "/api/auth/login", map[string]any{"username": "filetest", "password": "VPSDeck-File-Test-2026!"}, 200)
+	login4 := fresh4.expect("POST", "/api/auth/login", map[string]any{"username": "filetest", "password": "LibreCP-File-Test-2026!"}, 200)
 	if login4["authenticated"] != true || login4["csrf"] == nil {
 		t.Errorf("login after disabling 2FA failed: %v", login4)
 	}

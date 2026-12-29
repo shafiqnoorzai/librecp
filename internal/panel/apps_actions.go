@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func (s *Server) composeAppInstall(r *http.Request) (store.AppInstall, integrations.AppDefinition, error) {
@@ -23,7 +23,7 @@ func (s *Server) composeAppInstall(r *http.Request) (store.AppInstall, integrati
 	}
 	app, ok := integrations.AppByID(inst.AppID)
 	if !ok || app.Kind != "compose" || strings.TrimSpace(inst.StackSlug) == "" {
-		return inst, app, appError(http.StatusBadRequest, "Update, restart and logs are available for container apps deployed as managed VPSDeck stacks.")
+		return inst, app, appError(http.StatusBadRequest, "Update, restart and logs are available for container apps deployed as managed LibreCP stacks.")
 	}
 	return inst, app, nil
 }

@@ -11,13 +11,13 @@ const CONTROLLABLE = new Set(["docker", "caddy", "named", "mariadb", "postgresql
 
 const SERVICE_NOTES = {
   docker: "Docker Engine powers the Docker page. Stopping it stops every container on this host.",
-  caddy: "Caddy serves websites managed in VPSDeck. Restarting briefly interrupts all sites.",
-  named: "BIND answers DNS for zones managed in VPSDeck.",
+  caddy: "Caddy serves websites managed in LibreCP. Restarting briefly interrupts all sites.",
+  named: "BIND answers DNS for zones managed in LibreCP.",
   mariadb: "MariaDB / MySQL databases become unavailable while stopped.",
   postgresql: "PostgreSQL databases become unavailable while stopped.",
   fail2ban: "Fail2ban blocks repeated failed login attempts.",
   ssh: "Stopping SSH will disconnect remote terminal sessions. Make sure you have console access before changing it.",
-  vpsdeck: "This is the panel's own systemd service and cannot be stopped from inside VPSDeck.",
+  librecp: "This is the panel's own systemd service and cannot be stopped from inside LibreCP.",
 };
 
 function serviceBadge(s) {
@@ -34,7 +34,7 @@ function servicesHTML() {
     <tbody>${list.map((s) => {
       const controllable = CONTROLLABLE.has(s.name);
       let actions = `<span class="faint">—</span>`;
-      if (s.name === "vpsdeck") actions = `<span class="badge badge-teal">${icon("shield")}This panel</span>`;
+      if (s.name === "librecp") actions = `<span class="badge badge-teal">${icon("shield")}This panel</span>`;
       else if (controllable && s.installed) {
         actions = `<div class="row-actions">
           ${s.active
@@ -93,7 +93,7 @@ function bodyHTML() {
         </div></div>
       </section>
       <section class="panel">
-        <div class="panel-head"><div class="panel-title-row"><div class="panel-title">VPSDeck runtime</div><div class="panel-sub">Version, paths and integration settings</div></div></div>
+        <div class="panel-head"><div class="panel-title-row"><div class="panel-title">LibreCP runtime</div><div class="panel-sub">Version, paths and integration settings</div></div></div>
         <div class="panel-body"><div class="kv-list">
           <div class="kv-row"><span class="kv-key">Panel version</span><span class="kv-val">${esc(data.version)}</span></div>
           <div class="kv-row"><span class="kv-key">Go runtime</span><span class="kv-val">${esc(data.go_version || "—")}</span></div>
@@ -111,7 +111,7 @@ function bodyHTML() {
     </div>
 
     <section class="panel section">
-      <div class="panel-head"><div class="panel-title-row"><div class="panel-title">System services</div><div class="panel-sub">Start, stop and restart the systemd units VPSDeck integrates with. Actions run through <code>systemctl</code>.</div></div></div>
+      <div class="panel-head"><div class="panel-title-row"><div class="panel-title">System services</div><div class="panel-sub">Start, stop and restart the systemd units LibreCP integrates with. Actions run through <code>systemctl</code>.</div></div></div>
       <div id="services-body">${servicesHTML()}</div>
     </section>
 
@@ -121,7 +121,7 @@ function bodyHTML() {
         <div class="panel-body">${securityHTML()}</div>
       </section>
       <section class="panel">
-        <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Integrations</div><div class="panel-sub">Tools VPSDeck detected on this server</div></div></div>
+        <div class="panel-head"><div class="panel-title-row"><div class="panel-title">Integrations</div><div class="panel-sub">Tools LibreCP detected on this server</div></div></div>
         <div id="integrations-body">${integrationsHTML()}</div>
       </section>
     </div>`;
@@ -165,7 +165,7 @@ export async function render(view) {
   setHostInfo(data.host);
   view.innerHTML = `
     <div class="page-head">
-      <div><h1>Server</h1><p class="page-sub">Host facts, systemd service control, security checks and the tools VPSDeck is connected to.</p></div>
+      <div><h1>Server</h1><p class="page-sub">Host facts, systemd service control, security checks and the tools LibreCP is connected to.</p></div>
       <div class="page-actions">
         ${(state.user?.role || "admin") === "admin" ? `<button type="button" class="btn" data-panel-restart>${icon("restart")}Restart panel</button><button type="button" class="btn btn-danger" data-server-reboot>${icon("power")}Reboot server</button>` : ""}
         <button type="button" class="btn" data-refresh-server>${icon("refresh")}Refresh</button>
@@ -186,7 +186,7 @@ export async function render(view) {
     }
     if (btn.matches("[data-panel-restart]")) {
       const ok = await confirmDialog({
-        title: "Restart the VPSDeck panel?",
+        title: "Restart the LibreCP panel?",
         message: "The panel process will re-execute in place. The web UI will be briefly unavailable for a few seconds. Websites, databases, mail and containers are not affected.",
         confirmText: "Restart panel",
       });

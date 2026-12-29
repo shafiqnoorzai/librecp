@@ -102,7 +102,7 @@ func TestScopedAPITokens(t *testing.T) {
 
 func TestActiveSessionsListAndRevoke(t *testing.T) {
 	_, admin, _ := newFileTestServer(t)
-	second := loginClient(t, admin.base, "filetest", "VPSDeck-File-Test-2026!")
+	second := loginClient(t, admin.base, "filetest", "LibreCP-File-Test-2026!")
 	// Admin sees both sessions; current marked; IDs are 16-char prefixes and no hash exposed.
 	list := admin.expect("GET", "/api/sessions", nil, 200)
 	items := arr(list["items"])
@@ -145,15 +145,15 @@ func TestActiveSessionsListAndRevoke(t *testing.T) {
 	// Invalid id.
 	admin.expect("DELETE", "/api/sessions/not-a-session-id", nil, 400)
 	// Sign out other sessions.
-	third := loginClient(t, admin.base, "filetest", "VPSDeck-File-Test-2026!")
+	third := loginClient(t, admin.base, "filetest", "LibreCP-File-Test-2026!")
 	admin.expect("POST", "/api/sessions/revoke-others", map[string]any{}, 200)
 	third.expect("GET", "/api/auth/me", nil, 401)
 	admin.expect("GET", "/api/auth/me", nil, 200)
 
 	// Non-admin users only see their own sessions and cannot revoke others.
-	viewer := admin.expect("POST", "/api/users", map[string]any{"name": "Viewer", "username": "sessview", "email": "sessview@example.com", "password": "VPSDeck-Viewer-2026!", "role": "viewer"}, 201)
+	viewer := admin.expect("POST", "/api/users", map[string]any{"name": "Viewer", "username": "sessview", "email": "sessview@example.com", "password": "LibreCP-Viewer-2026!", "role": "viewer"}, 201)
 	_ = viewer
-	view := loginClient(t, admin.base, "sessview", "VPSDeck-Viewer-2026!")
+	view := loginClient(t, admin.base, "sessview", "LibreCP-Viewer-2026!")
 	vlist := view.expect("GET", "/api/sessions", nil, 200)
 	vitems := arr(vlist["items"])
 	if len(vitems) != 1 || vlist["can_view_all"] != false || m(vitems[0])["current"] != true {

@@ -13,10 +13,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
-// FirewallRule is one user-added UFW rule VPSDeck can display and delete.
+// FirewallRule is one user-added UFW rule LibreCP can display and delete.
 type FirewallRule struct {
 	Action    string `json:"action"`
 	Port      int    `json:"port,omitempty"`
@@ -303,7 +303,7 @@ func SSHStatusInfo(ctx context.Context, runner system.Runner) SSHStatus {
 	return st
 }
 
-// ApplySSHConfig writes a VPSDeck drop-in, validates with sshd -t, reloads ssh
+// ApplySSHConfig writes a LibreCP drop-in, validates with sshd -t, reloads ssh
 // and rolls back on any failure. It refuses access-reducing changes unless root
 // has a non-empty authorized_keys file.
 func ApplySSHConfig(ctx context.Context, runner system.Runner, dropPath string, passwordAuth bool, permitRoot string) error {
@@ -315,7 +315,7 @@ func ApplySSHConfig(ctx context.Context, runner system.Runner, dropPath string, 
 		return errors.New("no SSH authorized_keys found for root; refusing to disable password/root login because it could lock you out. Add an SSH key first.")
 	}
 	if dropPath == "" {
-		dropPath = "/etc/ssh/sshd_config.d/99-vpsdeck.conf"
+		dropPath = "/etc/ssh/sshd_config.d/99-librecp.conf"
 	}
 	if err := os.MkdirAll(filepath.Dir(dropPath), 0o755); err != nil {
 		return err
@@ -325,7 +325,7 @@ func ApplySSHConfig(ctx context.Context, runner system.Runner, dropPath string, 
 	if !passwordAuth {
 		pw = "no"
 	}
-	content := "# Managed by VPSDeck Security Center\n" +
+	content := "# Managed by LibreCP Security Center\n" +
 		"PasswordAuthentication " + pw + "\n" +
 		"PermitRootLogin " + permitRoot + "\n" +
 		"PubkeyAuthentication yes\n"

@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 const (
@@ -34,7 +34,7 @@ func (s *Server) cloudflareAPIClient() (*integrations.Cloudflare, error) {
 		return nil, fmt.Errorf("Cloudflare is not connected. Add an API token first.")
 	}
 	return &integrations.Cloudflare{
-		Token: strings.TrimSpace(token), BaseURL: strings.TrimSpace(os.Getenv("VPSDECK_CLOUDFLARE_API_URL")), Client: s.appHTTP,
+		Token: strings.TrimSpace(token), BaseURL: strings.TrimSpace(os.Getenv("LIBRECP_CLOUDFLARE_API_URL")), Client: s.appHTTP,
 	}, nil
 }
 
@@ -138,7 +138,7 @@ func newCfSyncPlan() *cfSyncPlan {
 
 // buildCloudflareSyncPlan compares desired A/AAAA/www CNAME records with the
 // current Cloudflare state without mutating anything. Only tracked records
-// with CreatedByVPSDeck=true are ever planned for deletion; pre-existing or
+// with CreatedByLibreCP=true are ever planned for deletion; pre-existing or
 // adopted records are updated in place at most and kept on cleanup.
 func (s *Server) buildCloudflareSyncPlan(parent context.Context, sites []store.Site, force bool) (*cfSyncPlan, error) {
 	plan := newCfSyncPlan()
@@ -148,11 +148,11 @@ func (s *Server) buildCloudflareSyncPlan(parent context.Context, sites []store.S
 	}
 	ipv4, ipv6 := firstPublicIPs()
 	if ipv4 == "" && ipv6 == "" {
-		return plan, fmt.Errorf("no public server IP detected (set VPSDECK_PUBLIC_IPS or check network interfaces)")
+		return plan, fmt.Errorf("no public server IP detected (set LIBRECP_PUBLIC_IPS or check network interfaces)")
 	}
 	ctx, cancel := context.WithTimeout(parent, 2*time.Minute)
 	defer cancel()
-	cf := &integrations.Cloudflare{Token: strings.TrimSpace(token), BaseURL: strings.TrimSpace(os.Getenv("VPSDECK_CLOUDFLARE_API_URL")), Client: s.appHTTP}
+	cf := &integrations.Cloudflare{Token: strings.TrimSpace(token), BaseURL: strings.TrimSpace(os.Getenv("LIBRECP_CLOUDFLARE_API_URL")), Client: s.appHTTP}
 	zones, err := cf.ListZones(ctx)
 	if err != nil {
 		return plan, err
@@ -210,8 +210,8 @@ func (s *Server) buildCloudflareSyncPlan(parent context.Context, sites []store.S
 					plan.Changes = append(plan.Changes, cfSyncOperation{
 						Action: "update", SiteID: site.ID, Domain: domain, ZoneID: zone.ID, ZoneName: zone.Name,
 						RecordID: found.ID, Type: want.Type, Name: fqdn, Content: want.Content, OldContent: found.Content,
-						Proxied: want.Proxied, OldProxied: found.Proxied, Managed: hasLink && link.CreatedByVPSDeck,
-						LinkID: link.ID, LinkOwned: link.CreatedByVPSDeck,
+						Proxied: want.Proxied, OldProxied: found.Proxied, Managed: hasLink && link.CreatedByLibreCP,
+						LinkID: link.ID, LinkOwned: link.CreatedByLibreCP,
 					})
 					plan.Summary["update"]++
 				}
@@ -219,7 +219,7 @@ func (s *Server) buildCloudflareSyncPlan(parent context.Context, sites []store.S
 			}
 			plan.Changes = append(plan.Changes, cfSyncOperation{
 				Action: "create", SiteID: site.ID, Domain: domain, ZoneID: zone.ID, ZoneName: zone.Name,
-				Type: want.Type, Name: fqdn, Content: want.Content, Proxied: want.Proxied, LinkID: link.ID, LinkOwned: link.CreatedByVPSDeck,
+				Type: want.Type, Name: fqdn, Content: want.Content, Proxied: want.Proxied, LinkID: link.ID, LinkOwned: link.CreatedByLibreCP,
 			})
 			plan.Summary["create"]++
 		}
@@ -228,7 +228,7 @@ func (s *Server) buildCloudflareSyncPlan(parent context.Context, sites []store.S
 			if desiredKeys[key] {
 				continue
 			}
-			if l.CreatedByVPSDeck {
+			if l.CreatedByLibreCP {
 				op := cfSyncOperation{
 					Action: "delete", SiteID: site.ID, Domain: domain, ZoneID: l.ZoneID, RecordID: l.RecordID,
 					Type: l.Type, Name: l.Name, Managed: true, LinkID: l.ID, LinkOwned: true,
@@ -241,7 +241,7 @@ func (s *Server) buildCloudflareSyncPlan(parent context.Context, sites []store.S
 				plan.Changes = append(plan.Changes, op)
 				plan.Summary["delete"]++
 			} else {
-				// Pre-existing record not created by VPSDeck: forget the link but never delete it.
+				// Pre-existing record not created by LibreCP: forget the link but never delete it.
 				plan.UnlinkIDs = append(plan.UnlinkIDs, l.ID)
 				plan.KeptUnmanaged++
 				plan.Summary["kept_unmanaged"]++
@@ -267,7 +267,7 @@ func (s *Server) applyCloudflareSyncPlan(ctx context.Context, cf *integrations.C
 			}
 			created++
 			link := store.CloudflareDNSRecord{
-				SiteID: op.SiteID, ZoneID: op.ZoneID, RecordID: rec.ID, Name: op.Name, Type: op.Type, CreatedByVPSDeck: true,
+				SiteID: op.SiteID, ZoneID: op.ZoneID, RecordID: rec.ID, Name: op.Name, Type: op.Type, CreatedByLibreCP: true,
 			}
 			if op.LinkID > 0 {
 				link.ID = op.LinkID
@@ -287,11 +287,11 @@ func (s *Server) applyCloudflareSyncPlan(ctx context.Context, cf *integrations.C
 				}
 				_, _ = s.store.SaveCloudflareDNSRecord(store.CloudflareDNSRecord{
 					ID: op.LinkID, SiteID: op.SiteID, ZoneID: op.ZoneID, RecordID: recID, Name: op.Name, Type: op.Type,
-					CreatedByVPSDeck: op.LinkOwned,
+					CreatedByLibreCP: op.LinkOwned,
 				})
 			}
 		case "delete":
-			// Hard safety check: never delete a record VPSDeck did not create.
+			// Hard safety check: never delete a record LibreCP did not create.
 			if !op.LinkOwned || !op.Managed {
 				continue
 			}
@@ -349,7 +349,7 @@ func (s *Server) syncSiteCloudflareDNSMode(parent context.Context, site store.Si
 	return created + updated + deleted, nil
 }
 
-// cleanupSiteCloudflareDNS deletes only Cloudflare records VPSDeck created for
+// cleanupSiteCloudflareDNS deletes only Cloudflare records LibreCP created for
 // the site; pre-existing records that were merely adopted are left untouched.
 func (s *Server) cleanupSiteCloudflareDNS(parent context.Context, siteID int64) (int, error) {
 	links, err := s.store.ListCloudflareDNSRecords(siteID)
@@ -365,7 +365,7 @@ func (s *Server) cleanupSiteCloudflareDNS(parent context.Context, siteID int64) 
 	errs := []string{}
 	deleted := 0
 	for _, l := range links {
-		if l.CreatedByVPSDeck && cf != nil {
+		if l.CreatedByLibreCP && cf != nil {
 			if derr := cf.DeleteRecord(ctx, l.ZoneID, l.RecordID); derr != nil {
 				errs = append(errs, fmt.Sprintf("%s %s: %v", l.Type, l.Name, derr))
 			} else {
@@ -382,7 +382,7 @@ func (s *Server) cleanupSiteCloudflareDNS(parent context.Context, siteID int64) 
 
 func (s *Server) cloudAPIClientForCleanup() (*integrations.Cloudflare, error) {
 	token, _ := s.store.GetSetting(cloudflareTokenKey)
-	return &integrations.Cloudflare{Token: strings.TrimSpace(token), BaseURL: strings.TrimSpace(os.Getenv("VPSDECK_CLOUDFLARE_API_URL")), Client: s.appHTTP}, nil
+	return &integrations.Cloudflare{Token: strings.TrimSpace(token), BaseURL: strings.TrimSpace(os.Getenv("LIBRECP_CLOUDFLARE_API_URL")), Client: s.appHTTP}, nil
 }
 
 type cloudflareSyncRequest struct {
@@ -452,7 +452,7 @@ func (s *Server) handleCloudflareSyncSites(w http.ResponseWriter, r *http.Reques
 	s.audit(r, "cloudflare.dns_sync", "existing websites", status, detail)
 	msg := fmt.Sprintf("Checked %d website(s): created %d, updated %d, deleted %d DNS record(s).", len(sites), created, updated, deleted)
 	if plan.KeptUnmanaged > 0 {
-		msg += fmt.Sprintf(" Kept %d pre-existing record(s) not created by VPSDeck.", plan.KeptUnmanaged)
+		msg += fmt.Sprintf(" Kept %d pre-existing record(s) not created by LibreCP.", plan.KeptUnmanaged)
 	}
 	if failed > 0 {
 		msg += fmt.Sprintf(" %d error(s).", failed)

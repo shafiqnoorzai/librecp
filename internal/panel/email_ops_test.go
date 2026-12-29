@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 type mailOpsRunner struct {
@@ -27,10 +27,10 @@ func (r *mailOpsRunner) Run(ctx context.Context, stdin string, env []string, nam
 	r.mu.Lock()
 	r.calls = append(r.calls, line)
 	r.mu.Unlock()
-	if name == "docker" && len(args) >= 4 && args[0] == "inspect" && args[len(args)-1] == "vpsdeck-mail" {
+	if name == "docker" && len(args) >= 4 && args[0] == "inspect" && args[len(args)-1] == "librecp-mail" {
 		return []byte("running\n"), nil, nil
 	}
-	if name == "docker" && len(args) >= 3 && args[0] == "exec" && args[1] == "vpsdeck-mail" {
+	if name == "docker" && len(args) >= 3 && args[0] == "exec" && args[1] == "librecp-mail" {
 		sub := strings.Join(args[2:], " ")
 		switch {
 		case strings.HasPrefix(sub, "postqueue -p"):
@@ -168,8 +168,8 @@ func TestMailDNSAutoPublishOnDomainAndDKIM(t *testing.T) {
 		}
 	}))
 	defer mock.Close()
-	t.Setenv("VPSDECK_CLOUDFLARE_API_URL", mock.URL)
-	t.Setenv("VPSDECK_PUBLIC_IPS", "203.0.113.30")
+	t.Setenv("LIBRECP_CLOUDFLARE_API_URL", mock.URL)
+	t.Setenv("LIBRECP_PUBLIC_IPS", "203.0.113.30")
 	srv, c, _ := newFileTestServer(t)
 	r := &mailOpsRunner{}
 	srv.runner = r

@@ -6,12 +6,12 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func TestCronAPIAndManagedFile(t *testing.T) {
 	srv, c, cfg := newFileTestServer(t)
-	srv.cronFile = filepath.Join(cfg.DataDir, "cron.d", "vpsdeck-managed")
+	srv.cronFile = filepath.Join(cfg.DataDir, "cron.d", "librecp-managed")
 	list := c.expect("GET", "/api/cron", nil, 200)
 	if len(arr(list["items"])) != 0 {
 		t.Fatalf("expected no cron jobs: %v", list)

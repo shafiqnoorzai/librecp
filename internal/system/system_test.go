@@ -92,8 +92,8 @@ func TestCollectorHistory(t *testing.T) {
 
 func TestServiceControlValidation(t *testing.T) {
 	r := &nopRunner{}
-	if _, err := ControlService(context.Background(), r, "vpsdeck", "restart"); err == nil {
-		t.Error("vpsdeck service must not be controllable from inside the panel")
+	if _, err := ControlService(context.Background(), r, "librecp", "restart"); err == nil {
+		t.Error("librecp service must not be controllable from inside the panel")
 	}
 	if _, err := ControlService(context.Background(), r, "caddy", "explode"); err == nil {
 		t.Error("unsupported service action accepted")

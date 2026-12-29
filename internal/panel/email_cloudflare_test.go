@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 func TestMailDNSCloudflarePublish(t *testing.T) {
@@ -48,8 +48,8 @@ func TestMailDNSCloudflarePublish(t *testing.T) {
 		}
 	}))
 	defer mock.Close()
-	t.Setenv("VPSDECK_CLOUDFLARE_API_URL", mock.URL)
-	t.Setenv("VPSDECK_PUBLIC_IPS", "203.0.113.30")
+	t.Setenv("LIBRECP_CLOUDFLARE_API_URL", mock.URL)
+	t.Setenv("LIBRECP_PUBLIC_IPS", "203.0.113.30")
 	srv, c, _ := newFileTestServer(t)
 	if err := srv.store.SetSetting("mail_hostname", "mail.forum.test"); err != nil {
 		t.Fatal(err)

@@ -10,7 +10,7 @@ import (
 	"time"
 )
 
-// Runner is the single seam through which VPSDeck executes host commands.
+// Runner is the single seam through which LibreCP executes host commands.
 // Keeping it behind an interface makes the integrations testable without
 // touching the real machine.
 type Runner interface {

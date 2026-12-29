@@ -11,9 +11,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/config"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/config"
+	"github.com/shafiqnoorzai/librecp/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 type remoteMetrics struct {
@@ -151,7 +151,7 @@ func remoteHTTPGet(ctx context.Context, client *http.Client, url, token string) 
 		return 0, nil, err
 	}
 	req.Header.Set("Accept", "application/json")
-	req.Header.Set("User-Agent", "VPSDeck-remote")
+	req.Header.Set("User-Agent", "LibreCP-remote")
 	if token != "" {
 		req.Header.Set("Authorization", "Bearer "+token)
 	}

@@ -46,7 +46,7 @@ type cacheClearResult struct {
 
 func (s *Server) handleClearCache(w http.ResponseWriter, r *http.Request) {
 	beforeCached, beforeAvail := readMemCache()
-	// Always clear VPSDeck's in-memory caches.
+	// Always clear LibreCP's in-memory caches.
 	s.updateCacheMu.Lock()
 	s.updateCache = nil
 	s.updateCacheAt = time.Time{}
@@ -65,7 +65,7 @@ func (s *Server) handleClearCache(w http.ResponseWriter, r *http.Request) {
 	syscall.Sync()
 	if err := os.WriteFile("/proc/sys/vm/drop_caches", []byte("3\n"), 0o200); err != nil {
 		s.audit(r, "cache.clear", "system cache", "failed", err.Error())
-		s.fail(w, http.StatusInternalServerError, "Could not drop the system cache (VPSDeck needs root to write /proc/sys/vm/drop_caches): "+err.Error())
+		s.fail(w, http.StatusInternalServerError, "Could not drop the system cache (LibreCP needs root to write /proc/sys/vm/drop_caches): "+err.Error())
 		return
 	}
 	phpReloaded := false

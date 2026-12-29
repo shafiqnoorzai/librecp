@@ -10,7 +10,7 @@ import (
 	"strings"
 	"syscall"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 var phpSizeRe = regexp.MustCompile(`^([1-9][0-9]*)([KMG])?$`)
@@ -72,8 +72,8 @@ func validatePHPSettings(req phpSettingsRequest) (store.SitePHPSettings, error) 
 	return out, nil
 }
 
-const phpBlockBegin = "; BEGIN VPSDeck PHP settings (managed — changes are overwritten)"
-const phpBlockEnd = "; END VPSDeck PHP settings"
+const phpBlockBegin = "; BEGIN LibreCP PHP settings (managed — changes are overwritten)"
+const phpBlockEnd = "; END LibreCP PHP settings"
 
 func renderPHPBlock(s store.SitePHPSettings) string {
 	return phpBlockBegin + "\n" +
@@ -131,7 +131,7 @@ func writeUserINI(root string, s store.SitePHPSettings) error {
 			uid, gid, haveOwner = int(st.Uid), int(st.Gid), true
 		}
 	}
-	tmp, err := os.CreateTemp(root, ".vpsdeck-userini-*")
+	tmp, err := os.CreateTemp(root, ".librecp-userini-*")
 	if err != nil {
 		return err
 	}

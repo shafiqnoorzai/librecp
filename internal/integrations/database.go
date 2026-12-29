@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 // Database manages local MariaDB/MySQL and PostgreSQL servers through their
@@ -67,15 +67,15 @@ type QueryResult struct {
 // NewDatabase constructs the database integration from environment settings.
 func NewDatabase(r system.Runner) *Database {
 	d := &Database{Runner: r, MySQLUser: "root", PGOSUser: "postgres", PSQLBin: "psql", PGDumpBin: "pg_dump"}
-	if v := os.Getenv("VPSDECK_MYSQL_USER"); v != "" {
+	if v := os.Getenv("LIBRECP_MYSQL_USER"); v != "" {
 		d.MySQLUser = v
 	}
-	d.MySQLPass = os.Getenv("VPSDECK_MYSQL_PASSWORD")
-	d.MySQLHost = os.Getenv("VPSDECK_MYSQL_HOST")
-	if v := os.Getenv("VPSDECK_PSQL_OS_USER"); v != "" {
+	d.MySQLPass = os.Getenv("LIBRECP_MYSQL_PASSWORD")
+	d.MySQLHost = os.Getenv("LIBRECP_MYSQL_HOST")
+	if v := os.Getenv("LIBRECP_PSQL_OS_USER"); v != "" {
 		d.PGOSUser = v
 	}
-	d.PGPass = os.Getenv("VPSDECK_PG_PASSWORD")
+	d.PGPass = os.Getenv("LIBRECP_PG_PASSWORD")
 	return d
 }
 

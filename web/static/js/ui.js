@@ -448,7 +448,7 @@ const ACTION_LABELS = {
   "file.rename": "Renamed file",
   "file.delete": "Deleted file",
   "app.install": "Installed app",
-  "update.apply": "Updated VPSDeck",
+  "update.apply": "Updated LibreCP",
   "backup.schedule": "Automatic backup",
   "backup.restore": "Restored backup",
   "backup.offsite": "Off-site backup",

@@ -31,7 +31,7 @@ func Open(dataDir string) (*Store, error) {
 	if err != nil {
 		return nil, fmt.Errorf("load secret key: %w", err)
 	}
-	dbPath := filepath.Join(dataDir, "vpsdeck.db")
+	dbPath := filepath.Join(dataDir, "librecp.db")
 	q := url.Values{}
 	q.Add("_pragma", "busy_timeout(5000)")
 	q.Add("_pragma", "journal_mode(WAL)")
@@ -207,7 +207,7 @@ func (s *Store) migrate() error {
 			record_id TEXT NOT NULL,
 			name TEXT NOT NULL,
 			type TEXT NOT NULL,
-			created_by_vpsdeck INTEGER NOT NULL DEFAULT 0,
+			created_by_librecp INTEGER NOT NULL DEFAULT 0,
 			created_at INTEGER NOT NULL,
 			updated_at INTEGER NOT NULL
 		)`,
@@ -348,8 +348,8 @@ func (s *Store) migrate() error {
 		}
 	}
 	// Legacy DNS links default to unowned (0) so existing records are never deleted.
-	if err := s.ensureColumn("cloudflare_dns_records", "created_by_vpsdeck", "INTEGER NOT NULL DEFAULT 0"); err != nil {
-		return fmt.Errorf("migrate cloudflare_dns_records.created_by_vpsdeck: %w", err)
+	if err := s.ensureColumn("cloudflare_dns_records", "created_by_librecp", "INTEGER NOT NULL DEFAULT 0"); err != nil {
+		return fmt.Errorf("migrate cloudflare_dns_records.created_by_librecp: %w", err)
 	}
 	// Legacy tokens created before scopes existed keep access to all feature scopes.
 	if _, err := s.db.Exec(`UPDATE api_tokens SET scopes = 'read,sites,backups,cloud' WHERE scopes = ''`); err != nil {

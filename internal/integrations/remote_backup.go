@@ -31,12 +31,12 @@ type RemoteConfig struct {
 	Region     string // S3 region
 	AccessKey  string // S3 access key id
 	SecretKey  string // S3 secret access key
-	Prefix     string // remote folder/prefix (default vpsdeck)
+	Prefix     string // remote folder/prefix (default librecp)
 	Encrypt    bool
 	Passphrase string
 }
 
-var encMagic = []byte("VPSDECK-ENC1")
+var encMagic = []byte("LIBRECP-ENC1")
 
 // EncryptBackup encrypts backup bytes with AES-256-GCM using a scrypt-derived key.
 func EncryptBackup(data []byte, passphrase string) ([]byte, error) {
@@ -75,7 +75,7 @@ func EncryptBackup(data []byte, passphrase string) ([]byte, error) {
 func DecryptBackup(data []byte, passphrase string) ([]byte, error) {
 	header := len(encMagic) + 16 + 12
 	if len(data) < header+16 || !bytes.HasPrefix(data, encMagic) {
-		return nil, errors.New("not a VPSDeck encrypted backup")
+		return nil, errors.New("not a LibreCP encrypted backup")
 	}
 	salt := data[len(encMagic) : len(encMagic)+16]
 	nonce := data[len(encMagic)+16 : header]
@@ -101,7 +101,7 @@ func DecryptBackup(data []byte, passphrase string) ([]byte, error) {
 func (c RemoteConfig) prefix() string {
 	p := strings.Trim(strings.TrimSpace(c.Prefix), "/")
 	if p == "" {
-		p = "vpsdeck"
+		p = "librecp"
 	}
 	return p
 }
@@ -184,7 +184,7 @@ func uploadWebDAV(ctx context.Context, client *http.Client, cfg RemoteConfig, ke
 			return err
 		}
 		req.SetBasicAuth(cfg.User, cfg.Password)
-		req.Header.Set("User-Agent", "VPSDeck-backup")
+		req.Header.Set("User-Agent", "LibreCP-backup")
 		resp, err := client.Do(req)
 		if err != nil {
 			return fmt.Errorf("WebDAV MKCOL failed: %w", err)
@@ -202,7 +202,7 @@ func uploadWebDAV(ctx context.Context, client *http.Client, cfg RemoteConfig, ke
 		return err
 	}
 	req.SetBasicAuth(cfg.User, cfg.Password)
-	req.Header.Set("User-Agent", "VPSDeck-backup")
+	req.Header.Set("User-Agent", "LibreCP-backup")
 	req.Header.Set("Content-Type", "application/octet-stream")
 	resp, err := client.Do(req)
 	if err != nil {
@@ -274,7 +274,7 @@ func uploadS3(ctx context.Context, client *http.Client, cfg RemoteConfig, key st
 	req.Header.Set("X-Amz-Content-Sha256", payloadHex)
 	req.Header.Set("X-Amz-Date", amzDate)
 	req.Header.Set("Authorization", auth)
-	req.Header.Set("User-Agent", "VPSDeck-backup")
+	req.Header.Set("User-Agent", "LibreCP-backup")
 	resp, err := client.Do(req)
 	if err != nil {
 		return fmt.Errorf("S3 upload failed: %w", err)

@@ -10,7 +10,7 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func TestCloudflareSyncExistingSites(t *testing.T) {
@@ -60,8 +60,8 @@ func TestCloudflareSyncExistingSites(t *testing.T) {
 		}
 	}))
 	defer mock.Close()
-	t.Setenv("VPSDECK_CLOUDFLARE_API_URL", mock.URL)
-	t.Setenv("VPSDECK_PUBLIC_IPS", "203.0.113.30,2001:db8::30")
+	t.Setenv("LIBRECP_CLOUDFLARE_API_URL", mock.URL)
+	t.Setenv("LIBRECP_PUBLIC_IPS", "203.0.113.30,2001:db8::30")
 	srv, c, cfg := newFileTestServer(t)
 	// Not connected -> 400.
 	c.expect("POST", "/api/cloudflare/sync-sites", map[string]any{"preview": true}, 400)
@@ -73,7 +73,7 @@ func TestCloudflareSyncExistingSites(t *testing.T) {
 	if _, err := srv.store.CreateSite(store.Site{Name: "Other", Domain: "other.example.org", Type: "static", RootPath: filepath.Join(cfg.WebRoot, "other.example.org"), TLSMode: "auto", Status: "active"}); err != nil {
 		t.Fatal(err)
 	}
-	// Site with pre-existing manual records that VPSDeck must never delete.
+	// Site with pre-existing manual records that LibreCP must never delete.
 	manualRoot := filepath.Join(cfg.WebRoot, "manual.example.com")
 	manual, err := srv.store.CreateSite(store.Site{Name: "Manual", Domain: "manual.example.com", Type: "static", RootPath: manualRoot, TLSMode: "auto", Status: "active"})
 	if err != nil {
@@ -157,7 +157,7 @@ func TestCloudflareSyncExistingSites(t *testing.T) {
 	}
 	mu.Unlock()
 
-	// Delete manual site: only VPSDeck-created AAAA/www are removed; manual A stays.
+	// Delete manual site: only LibreCP-created AAAA/www are removed; manual A stays.
 	c.expect("DELETE", fmt.Sprintf("/api/sites/%d", manual.ID), nil, 200)
 	mu.Lock()
 	stillA := false
@@ -166,7 +166,7 @@ func TestCloudflareSyncExistingSites(t *testing.T) {
 			stillA = true
 		}
 		if strings.HasSuffix(rec.Name, "manual.example.com") && rec.Type != "A" {
-			t.Errorf("VPSDeck-created record not deleted: %+v", rec)
+			t.Errorf("LibreCP-created record not deleted: %+v", rec)
 		}
 	}
 	mu.Unlock()

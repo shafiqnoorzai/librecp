@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func TestTailLogFile(t *testing.T) {
@@ -36,12 +36,12 @@ func TestLogsAPI(t *testing.T) {
 	}
 	found := false
 	for _, s := range sources {
-		if m(s)["id"] == "vpsdeck" {
+		if m(s)["id"] == "librecp" {
 			found = true
 		}
 	}
 	if !found {
-		t.Error("vpsdeck log source missing")
+		t.Error("librecp log source missing")
 	}
 	if !strings.Contains(out["lines"].(string), "") {
 		t.Error("lines field not a string")

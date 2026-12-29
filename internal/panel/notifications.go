@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 const (
@@ -308,7 +308,7 @@ func (s *Server) sendNotification(cfg NotificationConfig, channel, event, subjec
 	case "webhook":
 		host, _ := os.Hostname()
 		payload := map[string]any{
-			"source": "vpsdeck", "event": event, "subject": subject, "message": body,
+			"source": "librecp", "event": event, "subject": subject, "message": body,
 			"host": host, "timestamp": time.Now().UTC().Format(time.RFC3339),
 		}
 		err = integrations.SendGenericWebhook(context.Background(), s.notifyHTTP, cfg.WebhookURL, cfg.WebhookSecret, event, payload)
@@ -407,7 +407,7 @@ func (s *Server) notifyEvent(event, subject, body string) {
 
 func notificationTrailer() string {
 	host, _ := os.Hostname()
-	return fmt.Sprintf("\n\nSent by VPSDeck on %s at %s", host, time.Now().Format("2006-01-02 15:04:05 MST"))
+	return fmt.Sprintf("\n\nSent by LibreCP on %s at %s", host, time.Now().Format("2006-01-02 15:04:05 MST"))
 }
 
 func (s *Server) notifyAdminLogin(r *http.Request, user store.User, method string) {
@@ -472,8 +472,8 @@ func (s *Server) handleTestNotification(w http.ResponseWriter, r *http.Request) 
 		s.fail(w, http.StatusBadRequest, "Save a generic webhook URL before sending a test message.")
 		return
 	}
-	subject := "VPSDeck test notification"
-	body := fmt.Sprintf("This is a test alert from VPSDeck.\n\nChannel: %s\nEvent: test\nTime: %s", channel, time.Now().Format("2006-01-02 15:04:05 MST")) + notificationTrailer()
+	subject := "LibreCP test notification"
+	body := fmt.Sprintf("This is a test alert from LibreCP.\n\nChannel: %s\nEvent: test\nTime: %s", channel, time.Now().Format("2006-01-02 15:04:05 MST")) + notificationTrailer()
 	if err := s.sendNotification(cfg, channel, "test", subject, body); err != nil {
 		s.audit(r, "notifications.test", channel, "failed", err.Error())
 		s.fail(w, http.StatusBadGateway, fmt.Sprintf("Test %s failed: %v", channel, err))
@@ -546,7 +546,7 @@ func (s *Server) runAlertMonitorTick(ctx context.Context) {
 	}
 	if cfg.EventServiceDown && s.notifyServices != nil {
 		for _, svc := range s.notifyServices(ctx) {
-			if !svc.Installed || svc.Name == "vpsdeck" {
+			if !svc.Installed || svc.Name == "librecp" {
 				continue
 			}
 			key := "service:" + svc.Name

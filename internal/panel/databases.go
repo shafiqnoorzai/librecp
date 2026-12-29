@@ -11,7 +11,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 const passwordAlphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#%_-+"
@@ -77,7 +77,7 @@ func (s *Server) handleCreateDatabase(w http.ResponseWriter, r *http.Request) {
 		"password":  req.Password,
 		"generated": generated,
 		"remote":    req.Remote,
-		"message":   "Database created. Copy the password now; it is not stored by VPSDeck.",
+		"message":   "Database created. Copy the password now; it is not stored by LibreCP.",
 	})
 }
 
@@ -128,7 +128,7 @@ func (s *Server) handleResetDBPassword(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	s.audit(r, "database.password", engine+"/"+user, "success", "Database user password changed")
-	writeJSON(w, http.StatusOK, map[string]any{"password": req.Password, "generated": generated, "message": "Password updated. Copy it now; it is not stored by VPSDeck."})
+	writeJSON(w, http.StatusOK, map[string]any{"password": req.Password, "generated": generated, "message": "Password updated. Copy it now; it is not stored by LibreCP."})
 }
 
 func (s *Server) handleDropDBUser(w http.ResponseWriter, r *http.Request) {

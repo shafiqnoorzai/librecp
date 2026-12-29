@@ -8,8 +8,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 type sentNotice struct {
@@ -94,12 +94,12 @@ func TestNotificationsConfigAndTestEndpoints(t *testing.T) {
 	// Test email and Telegram use the injected transports and log deliveries.
 	c.expect("POST", "/api/notifications/test", map[string]any{"channel": "email"}, 200)
 	got := <-sent
-	if got.channel != "email" || got.subject != "VPSDeck test notification" || !strings.Contains(got.body, "Channel: email") {
+	if got.channel != "email" || got.subject != "LibreCP test notification" || !strings.Contains(got.body, "Channel: email") {
 		t.Errorf("test email wrong: %+v", got)
 	}
 	c.expect("POST", "/api/notifications/test", map[string]any{"channel": "telegram"}, 200)
 	got = <-sent
-	if got.channel != "telegram" || !strings.Contains(got.subject, "VPSDeck test notification") || got.body != "-100555" {
+	if got.channel != "telegram" || !strings.Contains(got.subject, "LibreCP test notification") || got.body != "-100555" {
 		t.Errorf("test telegram wrong: %+v", got)
 	}
 	// Failure is surfaced and logged.
@@ -208,7 +208,7 @@ func TestMonitorAlertsCooldownRecoveryAndEvents(t *testing.T) {
 
 	// New admin login notification (async, triggered by login handler).
 	fresh := newTestClient(t, c.base)
-	fresh.expect("POST", "/api/auth/login", map[string]any{"username": "filetest", "password": "VPSDeck-File-Test-2026!"}, 200)
+	fresh.expect("POST", "/api/auth/login", map[string]any{"username": "filetest", "password": "LibreCP-File-Test-2026!"}, 200)
 	select {
 	case n := <-sent:
 		if !strings.Contains(n.subject, "New admin login: filetest") || !strings.Contains(n.body, "Method: password") {

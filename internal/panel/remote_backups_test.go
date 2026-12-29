@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 func TestOffsiteBackupUploadAPI(t *testing.T) {
@@ -43,7 +43,7 @@ func TestOffsiteBackupUploadAPI(t *testing.T) {
 	c.expect("PUT", "/api/backups/offsite", map[string]any{"type": "webdav", "url": "ftp://bad"}, 400)
 	// Save WebDAV config; secrets are accepted but never returned.
 	saved := c.expect("PUT", "/api/backups/offsite", map[string]any{
-		"type": "webdav", "url": dav.URL + "/dav", "user": "alice", "password": "s3cr3t", "prefix": "vpsdeck", "encrypt": true, "passphrase": "vault-key",
+		"type": "webdav", "url": dav.URL + "/dav", "user": "alice", "password": "s3cr3t", "prefix": "librecp", "encrypt": true, "passphrase": "vault-key",
 	}, 200)
 	if saved["configured"] != true || saved["type"] != "webdav" || saved["has_password"] != true || saved["has_passphrase"] != true || saved["encrypt"] != true {
 		t.Errorf("saved offsite view wrong: %v", saved)
@@ -56,7 +56,7 @@ func TestOffsiteBackupUploadAPI(t *testing.T) {
 	}
 	// Test upload.
 	testRes := c.expect("POST", "/api/backups/offsite/test", map[string]any{}, 200)
-	if testRes["ok"] != true || !strings.Contains(testRes["key"].(string), "vpsdeck-test-") {
+	if testRes["ok"] != true || !strings.Contains(testRes["key"].(string), "librecp-test-") {
 		t.Errorf("test upload response wrong: %v", testRes)
 	}
 	// Create a manual panel backup, then upload pending backups off-site.
@@ -107,7 +107,7 @@ func TestOffsiteBackupUploadAPI(t *testing.T) {
 	for _, e := range entries {
 		if strings.HasPrefix(e.Name(), "panel-") && strings.HasSuffix(e.Name(), ".tar.gz") {
 			found = true
-			if b, _ := os.ReadFile(filepath.Join(cfg.DataDir, "backups", e.Name())); bytes.HasPrefix(b, []byte("VPSDECK-ENC1")) {
+			if b, _ := os.ReadFile(filepath.Join(cfg.DataDir, "backups", e.Name())); bytes.HasPrefix(b, []byte("LIBRECP-ENC1")) {
 				t.Error("local backup was encrypted in place")
 			}
 		}

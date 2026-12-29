@@ -16,9 +16,9 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/config"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/config"
+	"github.com/shafiqnoorzai/librecp/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 // apiTestRunner is a closed runner: no host command succeeds. That keeps this
@@ -116,9 +116,9 @@ func arr(v any) []any {
 
 func TestHostingAuthAndSecurityFlow(t *testing.T) {
 	tmp := t.TempDir()
-	t.Setenv("VPSDECK_DATA_DIR", filepath.Join(tmp, "data"))
-	t.Setenv("VPSDECK_WEB_ROOT", filepath.Join(tmp, "www"))
-	t.Setenv("VPSDECK_DRY_RUN", "1")
+	t.Setenv("LIBRECP_DATA_DIR", filepath.Join(tmp, "data"))
+	t.Setenv("LIBRECP_WEB_ROOT", filepath.Join(tmp, "www"))
+	t.Setenv("LIBRECP_DRY_RUN", "1")
 	cfg := config.Load()
 	st, err := store.Open(cfg.DataDir)
 	if err != nil {
@@ -144,16 +144,16 @@ func TestHostingAuthAndSecurityFlow(t *testing.T) {
 
 	// --- first-run setup validation ---
 	c.expect("POST", "/api/auth/setup", map[string]any{"name": "Shafiq", "username": "shafiq", "email": "shafiq@example.com", "password": "short"}, 400)
-	c.expect("POST", "/api/auth/setup", map[string]any{"name": "Shafiq", "username": "x", "email": "shafiq@example.com", "password": "VPSDeck-Admin-2026!"}, 400)
-	c.expect("POST", "/api/auth/setup", map[string]any{"name": "Shafiq", "username": "shafiq", "email": "not-an-email", "password": "VPSDeck-Admin-2026!"}, 400)
-	setup := c.expect("POST", "/api/auth/setup", map[string]any{"name": "Shafiq Noorzai", "username": "shafiq", "email": "shafiq@example.com", "password": "VPSDeck-Admin-2026!"}, 201)
+	c.expect("POST", "/api/auth/setup", map[string]any{"name": "Shafiq", "username": "x", "email": "shafiq@example.com", "password": "LibreCP-Admin-2026!"}, 400)
+	c.expect("POST", "/api/auth/setup", map[string]any{"name": "Shafiq", "username": "shafiq", "email": "not-an-email", "password": "LibreCP-Admin-2026!"}, 400)
+	setup := c.expect("POST", "/api/auth/setup", map[string]any{"name": "Shafiq Noorzai", "username": "shafiq", "email": "shafiq@example.com", "password": "LibreCP-Admin-2026!"}, 201)
 	c.csrf, _ = setup["csrf"].(string)
 	if c.csrf == "" || setup["authenticated"] != true {
 		t.Fatalf("setup response missing session: %v", setup)
 	}
 	// A second setup attempt from a fresh client must be rejected.
 	c2 := newTestClient(t, ts.URL)
-	c2.expect("POST", "/api/auth/setup", map[string]any{"name": "Mallory", "username": "mallory", "email": "m@example.com", "password": "VPSDeck-Admin-2026!"}, 409)
+	c2.expect("POST", "/api/auth/setup", map[string]any{"name": "Mallory", "username": "mallory", "email": "m@example.com", "password": "LibreCP-Admin-2026!"}, 409)
 	if out := c.expect("GET", "/api/auth/status", nil, 200); out["authenticated"] != true || out["setup_required"] != false {
 		t.Fatalf("auth status after setup wrong: %v", out)
 	}
@@ -313,12 +313,12 @@ func TestHostingAuthAndSecurityFlow(t *testing.T) {
 		t.Errorf("databases overview wrong: %v", dbs)
 	}
 	c.expect("POST", "/api/databases/query", map[string]any{"engine": "mysql", "database": "bad-name", "sql": "SELECT 1"}, 400)
-	c.expect("GET", "/api/server/services/vpsdeck/stop", nil, 404) // only POST is registered for service actions
+	c.expect("GET", "/api/server/services/librecp/stop", nil, 404) // only POST is registered for service actions
 	server := c.expect("GET", "/api/server", nil, 200)
 	if len(arr(server["services"])) == 0 {
 		t.Errorf("server page missing services list")
 	}
-	c.expect("POST", "/api/server/services/vpsdeck/stop", map[string]any{}, 400) // not controllable
+	c.expect("POST", "/api/server/services/librecp/stop", map[string]any{}, 400) // not controllable
 	c.expect("POST", "/api/server/services/caddy/explode", map[string]any{}, 400)
 	c.expect("POST", "/api/server/services/caddy/restart", map[string]any{}, 400) // runner fails in test
 
@@ -338,14 +338,14 @@ func TestHostingAuthAndSecurityFlow(t *testing.T) {
 	if m(me["user"])["email"] != "shafiq@example.org" || me["csrf"] != c.csrf {
 		t.Errorf("auth/me after profile update wrong: %v", me)
 	}
-	c.expect("POST", "/api/auth/password", map[string]any{"current_password": "wrong", "new_password": "New-VPSDeck-Pass-2026!"}, 400)
-	c.expect("POST", "/api/auth/password", map[string]any{"current_password": "VPSDeck-Admin-2026!", "new_password": "short"}, 400)
-	c.expect("POST", "/api/auth/password", map[string]any{"current_password": "VPSDeck-Admin-2026!", "new_password": "New-VPSDeck-Pass-2026!"}, 200)
+	c.expect("POST", "/api/auth/password", map[string]any{"current_password": "wrong", "new_password": "New-LibreCP-Pass-2026!"}, 400)
+	c.expect("POST", "/api/auth/password", map[string]any{"current_password": "LibreCP-Admin-2026!", "new_password": "short"}, 400)
+	c.expect("POST", "/api/auth/password", map[string]any{"current_password": "LibreCP-Admin-2026!", "new_password": "New-LibreCP-Pass-2026!"}, 200)
 
 	loginOld := newTestClient(t, ts.URL)
-	loginOld.expect("POST", "/api/auth/login", map[string]any{"username": "shafiq", "password": "VPSDeck-Admin-2026!"}, 401)
+	loginOld.expect("POST", "/api/auth/login", map[string]any{"username": "shafiq", "password": "LibreCP-Admin-2026!"}, 401)
 	loginNew := newTestClient(t, ts.URL)
-	login := loginNew.expect("POST", "/api/auth/login", map[string]any{"username": "SHAFIQ", "password": "New-VPSDeck-Pass-2026!", "remember": true}, 200)
+	login := loginNew.expect("POST", "/api/auth/login", map[string]any{"username": "SHAFIQ", "password": "New-LibreCP-Pass-2026!", "remember": true}, 200)
 	loginNew.csrf, _ = login["csrf"].(string)
 	if loginNew.csrf == "" {
 		t.Fatalf("login did not return CSRF token")
@@ -359,7 +359,7 @@ func TestHostingAuthAndSecurityFlow(t *testing.T) {
 
 	// --- static SPA fallback and unknown API ---
 	status, body, _ := c.raw("GET", "/", nil, "", nil)
-	if status != 200 || !strings.Contains(string(body), "VPSDeck") || !strings.Contains(string(body), "/app.js") {
+	if status != 200 || !strings.Contains(string(body), "LibreCP") || !strings.Contains(string(body), "/app.js") {
 		t.Errorf("index fallback wrong: %d", status)
 	}
 	status, body, _ = c.raw("GET", "/some/client/route", nil, "", nil)

@@ -13,12 +13,12 @@ import (
 )
 
 func TestBackupEncryptionRoundTrip(t *testing.T) {
-	data := []byte("VPSDeck backup payload " + strings.Repeat("xyz", 1000))
+	data := []byte("LibreCP backup payload " + strings.Repeat("xyz", 1000))
 	enc, err := EncryptBackup(data, "correct horse battery staple")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if bytes.Contains(enc, []byte("VPSDeck backup payload")) {
+	if bytes.Contains(enc, []byte("LibreCP backup payload")) {
 		t.Error("encrypted output contains plaintext")
 	}
 	dec, err := DecryptBackup(enc, "correct horse battery staple")
@@ -80,7 +80,7 @@ func TestUploadRemoteBackupWebDAVAndS3(t *testing.T) {
 	if err != nil {
 		t.Fatalf("encrypted WebDAV upload: %v", err)
 	}
-	if encKey != "new/backups/site-test.tar.gz.enc" || !bytes.HasPrefix(davBody, []byte("VPSDECK-ENC1")) {
+	if encKey != "new/backups/site-test.tar.gz.enc" || !bytes.HasPrefix(davBody, []byte("LIBRECP-ENC1")) {
 		t.Errorf("encrypted WebDAV upload wrong: key=%q", encKey)
 	}
 	if plain, err := DecryptBackup(davBody, "passphrase"); err != nil || string(plain) != "site-content" {
@@ -102,14 +102,14 @@ func TestUploadRemoteBackupWebDAVAndS3(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	defer s3.Close()
-	s3cfg := RemoteConfig{Type: "s3", URL: s3.URL, Bucket: "mybucket", Region: "eu-central-1", AccessKey: "AKIDTEST", SecretKey: "secretkey", Prefix: "vpsdeck"}
+	s3cfg := RemoteConfig{Type: "s3", URL: s3.URL, Bucket: "mybucket", Region: "eu-central-1", AccessKey: "AKIDTEST", SecretKey: "secretkey", Prefix: "librecp"}
 	payload := []byte("s3-backup-data")
 	key, err = UploadRemoteBackup(context.Background(), s3.Client(), s3cfg, "site-x.tar.gz", payload)
 	if err != nil {
 		t.Fatalf("S3 upload: %v", err)
 	}
 	sum := sha256.Sum256(payload)
-	if key != "vpsdeck/site-x.tar.gz" || s3Path != "/mybucket/vpsdeck/site-x.tar.gz" || !bytes.Equal(s3Body, payload) {
+	if key != "librecp/site-x.tar.gz" || s3Path != "/mybucket/librecp/site-x.tar.gz" || !bytes.Equal(s3Body, payload) {
 		t.Errorf("S3 request wrong: key=%q path=%q body=%q", key, s3Path, s3Body)
 	}
 	if s3Hash != hex.EncodeToString(sum[:]) {

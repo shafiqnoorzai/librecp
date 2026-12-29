@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 // cfSiteCheckRecord is one expected record compared with the Cloudflare zone.

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func newTestBIND(t *testing.T, dryRun bool, r *fakeRunner) *BIND {

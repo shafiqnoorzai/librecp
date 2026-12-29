@@ -3,7 +3,7 @@ import { icon, esc, toast, setBusy } from "../ui.js";
 
 let viewEl = null;
 let sources = [];
-let source = "vpsdeck";
+let source = "librecp";
 let linesCount = 200;
 let rawText = "";
 let timerId = null;
@@ -61,7 +61,7 @@ export async function render(view) {
     </div>
     <section class="panel">
       <div class="logs-toolbar">
-        <div class="field" style="margin:0;flex:1 1 230px"><label for="log-source">Source</label><select class="input" id="log-source"><option value="vpsdeck">Loading sources…</option></select></div>
+        <div class="field" style="margin:0;flex:1 1 230px"><label for="log-source">Source</label><select class="input" id="log-source"><option value="librecp">Loading sources…</option></select></div>
         <div class="field" style="margin:0;flex:0 0 110px"><label for="log-lines">Lines</label><select class="input" id="log-lines"><option value="100">100</option><option value="200" selected>200</option><option value="500">500</option><option value="1000">1000</option></select></div>
         <div class="field" style="margin:0;flex:1 1 190px"><label for="log-search">Filter</label><input class="input mono" id="log-search" placeholder="Search text…" autocomplete="off" spellcheck="false"></div>
         <label class="check" style="margin-top:20px"><input type="checkbox" id="log-auto"><span>Auto-refresh (5s)</span></label>
@@ -95,7 +95,7 @@ export async function render(view) {
       const blob = new Blob([rawText], { type: "text/plain" });
       const a = document.createElement("a");
       a.href = URL.createObjectURL(blob);
-      a.download = `vpsdeck-${source.replace(/[^a-z0-9_.-]/gi, "_")}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.log`;
+      a.download = `librecp-${source.replace(/[^a-z0-9_.-]/gi, "_")}-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, "-")}.log`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 5000);
     }

@@ -11,9 +11,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/config"
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/config"
+	"github.com/shafiqnoorzai/librecp/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 // appTestRunner succeeds for Docker Compose validation/deploy calls used by
@@ -34,10 +34,10 @@ func (r *appTestRunner) LookPath(file string) (string, error) {
 func newAppTestServer(t *testing.T) (*Server, *testClient, config.Config) {
 	t.Helper()
 	tmp := t.TempDir()
-	t.Setenv("VPSDECK_DATA_DIR", filepath.Join(tmp, "data"))
-	t.Setenv("VPSDECK_WEB_ROOT", filepath.Join(tmp, "www"))
-	t.Setenv("VPSDECK_PHP_SOCKET_DIR", filepath.Join(tmp, "php-sock"))
-	t.Setenv("VPSDECK_DRY_RUN", "1")
+	t.Setenv("LIBRECP_DATA_DIR", filepath.Join(tmp, "data"))
+	t.Setenv("LIBRECP_WEB_ROOT", filepath.Join(tmp, "www"))
+	t.Setenv("LIBRECP_PHP_SOCKET_DIR", filepath.Join(tmp, "php-sock"))
+	t.Setenv("LIBRECP_DRY_RUN", "1")
 	cfg := config.Load()
 	if err := os.MkdirAll(cfg.WebRoot, 0o755); err != nil {
 		t.Fatal(err)
@@ -55,7 +55,7 @@ func newAppTestServer(t *testing.T) (*Server, *testClient, config.Config) {
 	t.Cleanup(ts.Close)
 	c := newTestClient(t, ts.URL)
 	setup := c.expect("POST", "/api/auth/setup", map[string]any{
-		"name": "App Tester", "username": "apptest", "email": "apps@example.com", "password": "VPSDeck-App-Test-2026!",
+		"name": "App Tester", "username": "apptest", "email": "apps@example.com", "password": "LibreCP-App-Test-2026!",
 	}, 201)
 	c.csrf, _ = setup["csrf"].(string)
 	return srv, c, cfg

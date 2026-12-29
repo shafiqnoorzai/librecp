@@ -1,16 +1,16 @@
-VERSION ?= 0.45.0
-BINARY  := bin/vpsdeck
-LDFLAGS := -s -w -X github.com/shafiqnoorzai/vpsdeck/internal/config.Version=$(VERSION)
+VERSION ?= 0.46.0
+BINARY  := bin/librecp
+LDFLAGS := -s -w -X github.com/shafiqnoorzai/librecp/internal/config.Version=$(VERSION)
 
 .PHONY: build run test vet fmt-check check release clean
 
 build:
 	@mkdir -p bin
-	go build -trimpath -ldflags '$(LDFLAGS)' -o $(BINARY) ./cmd/vpsdeck
+	go build -trimpath -ldflags '$(LDFLAGS)' -o $(BINARY) ./cmd/librecp
 
 run: build
-	VPSDECK_ADDR=127.0.0.1:18080 VPSDECK_DATA_DIR=$${VPSDECK_DATA_DIR:-/tmp/vpsdeck-dev} \
-	VPSDECK_WEB_ROOT=$${VPSDECK_WEB_ROOT:-/tmp/vpsdeck-dev/www} VPSDECK_DRY_RUN=1 $(BINARY) serve
+	LIBRECP_ADDR=127.0.0.1:18080 LIBRECP_DATA_DIR=$${LIBRECP_DATA_DIR:-/tmp/librecp-dev} \
+	LIBRECP_WEB_ROOT=$${LIBRECP_WEB_ROOT:-/tmp/librecp-dev/www} LIBRECP_DRY_RUN=1 $(BINARY) serve
 
 test:
 	go test ./...
@@ -27,11 +27,11 @@ release:
 	@rm -rf dist && mkdir -p dist
 	@for arch in amd64 arm64; do \
 		echo "building linux/$$arch"; \
-		CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build -trimpath -ldflags '$(LDFLAGS)' -o dist/vpsdeck ./cmd/vpsdeck; \
-		tar -czf dist/vpsdeck-linux-$$arch.tar.gz -C dist vpsdeck; \
-		rm -f dist/vpsdeck; \
+		CGO_ENABLED=0 GOOS=linux GOARCH=$$arch go build -trimpath -ldflags '$(LDFLAGS)' -o dist/librecp ./cmd/librecp; \
+		tar -czf dist/librecp-linux-$$arch.tar.gz -C dist librecp; \
+		rm -f dist/librecp; \
 	done
-	@cd dist && sha256sum vpsdeck-linux-*.tar.gz > checksums.txt && cat checksums.txt
+	@cd dist && sha256sum librecp-linux-*.tar.gz > checksums.txt && cat checksums.txt
 
 clean:
 	rm -rf bin dist

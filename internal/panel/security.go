@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 func (s *Server) securitySnapshot(ctx context.Context) map[string]any {
@@ -29,7 +29,7 @@ func (s *Server) handleSecurityStatus(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) securityMutationBlocked(w http.ResponseWriter) bool {
 	if s.cfg.DryRun {
-		s.fail(w, http.StatusBadRequest, "Security changes are disabled while VPSDeck runs in dry-run mode.")
+		s.fail(w, http.StatusBadRequest, "Security changes are disabled while LibreCP runs in dry-run mode.")
 		return true
 	}
 	return false

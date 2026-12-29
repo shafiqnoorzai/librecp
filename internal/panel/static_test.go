@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/config"
+	"github.com/shafiqnoorzai/librecp/internal/config"
 )
 
 func TestStaticAssetsVersionedAndRevalidate(t *testing.T) {

@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 const cloudProviderKeyPrefix = "cloud_provider_token_"

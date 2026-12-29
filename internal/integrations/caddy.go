@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 // Caddy renders site blocks and reloads Caddy through its validated CLI.
@@ -70,7 +70,7 @@ func (c *Caddy) RenderSite(site store.Site) string {
 		}
 	}
 	var b strings.Builder
-	fmt.Fprintf(&b, "# Managed by VPSDeck (site %d). Manual edits will be overwritten.\n", site.ID)
+	fmt.Fprintf(&b, "# Managed by LibreCP (site %d). Manual edits will be overwritten.\n", site.ID)
 	fmt.Fprintf(&b, "%s {\n", strings.Join(addrs, ", "))
 	if site.TLSMode == "custom" {
 		fmt.Fprintf(&b, "\ttls %s %s\n", strconv.Quote(site.CertFile), strconv.Quote(site.KeyFile))
@@ -102,8 +102,8 @@ func (c *Caddy) RenderSite(site store.Site) string {
 		if status == 0 {
 			status = 301
 		}
-		fmt.Fprintf(&b, "\t@vpsdeck_redir_%d path %s\n", i, from)
-		fmt.Fprintf(&b, "\tredir @vpsdeck_redir_%d %s %d\n", i, to, status)
+		fmt.Fprintf(&b, "\t@librecp_redir_%d path %s\n", i, from)
+		fmt.Fprintf(&b, "\tredir @librecp_redir_%d %s %d\n", i, to, status)
 	}
 	b.WriteString("\theader {\n")
 	b.WriteString("\t\tX-Content-Type-Options \"nosniff\"\n")
@@ -126,8 +126,8 @@ func (c *Caddy) RenderSite(site store.Site) string {
 	}
 	b.WriteString("\t}\n")
 	if site.Edge.StaticCacheTTL > 0 {
-		b.WriteString("\t@vpsdeck_static path *.css *.js *.mjs *.png *.jpg *.jpeg *.gif *.svg *.ico *.webp *.avif *.woff *.woff2 *.ttf *.otf *.mp4 *.webm *.mp3 *.pdf\n")
-		fmt.Fprintf(&b, "\theader @vpsdeck_static Cache-Control \"public, max-age=%d\"\n", site.Edge.StaticCacheTTL)
+		b.WriteString("\t@librecp_static path *.css *.js *.mjs *.png *.jpg *.jpeg *.gif *.svg *.ico *.webp *.avif *.woff *.woff2 *.ttf *.otf *.mp4 *.webm *.mp3 *.pdf\n")
+		fmt.Fprintf(&b, "\theader @librecp_static Cache-Control \"public, max-age=%d\"\n", site.Edge.StaticCacheTTL)
 	}
 	b.WriteString("}\n")
 	return b.String()
@@ -226,14 +226,14 @@ func (c *Caddy) Sync(ctx context.Context, sites []store.Site) (SyncResult, error
 func (c *Caddy) checkCaddyfileImport() error {
 	b, err := os.ReadFile(c.Caddyfile)
 	if err != nil {
-		return fmt.Errorf("read %s: %w (install Caddy and run the VPSDeck installer)", c.Caddyfile, err)
+		return fmt.Errorf("read %s: %w (install Caddy and run the LibreCP installer)", c.Caddyfile, err)
 	}
 	clean := strings.ReplaceAll(string(b), `"`, "")
 	dir := strings.TrimSuffix(filepath.Clean(c.SitesDir), "/")
 	if strings.Contains(clean, dir) {
 		return nil
 	}
-	return fmt.Errorf("%s does not import VPSDeck sites. Add this line to the Caddyfile: import %s/*.caddy", c.Caddyfile, dir)
+	return fmt.Errorf("%s does not import LibreCP sites. Add this line to the Caddyfile: import %s/*.caddy", c.Caddyfile, dir)
 }
 
 func (c *Caddy) run(ctx context.Context, args ...string) error {

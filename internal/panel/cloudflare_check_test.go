@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/store"
+	"github.com/shafiqnoorzai/librecp/internal/store"
 )
 
 func TestCloudflareSiteCheck(t *testing.T) {
@@ -37,8 +37,8 @@ func TestCloudflareSiteCheck(t *testing.T) {
 		}
 	}))
 	defer mock.Close()
-	t.Setenv("VPSDECK_CLOUDFLARE_API_URL", mock.URL)
-	t.Setenv("VPSDECK_PUBLIC_IPS", "203.0.113.30,2001:db8::30")
+	t.Setenv("LIBRECP_CLOUDFLARE_API_URL", mock.URL)
+	t.Setenv("LIBRECP_PUBLIC_IPS", "203.0.113.30,2001:db8::30")
 	srv, c, cfg := newFileTestServer(t)
 	if _, err := srv.store.CreateSite(store.Site{Name: "Example", Domain: "example.com", Type: "static", RootPath: filepath.Join(cfg.WebRoot, "example.com"), TLSMode: "auto", Status: "active"}); err != nil {
 		t.Fatal(err)

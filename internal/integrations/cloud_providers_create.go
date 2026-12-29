@@ -38,11 +38,11 @@ type CloudCreateRequest struct {
 	PanelDomain string `json:"panel_domain,omitempty"`
 }
 
-// CloudInitVPSDeck returns a cloud-config that installs VPSDeck on first boot.
-func CloudInitVPSDeck(panelDomain string) string {
-	install := "curl -fsSL https://raw.githubusercontent.com/shafiqnoorzai/vpsdeck/latest/scripts/install.sh -o /tmp/vpsdeck-install.sh && bash /tmp/vpsdeck-install.sh"
+// CloudInitLibreCP returns a cloud-config that installs LibreCP on first boot.
+func CloudInitLibreCP(panelDomain string) string {
+	install := "curl -fsSL https://raw.githubusercontent.com/shafiqnoorzai/librecp/latest/scripts/install.sh -o /tmp/librecp-install.sh && bash /tmp/librecp-install.sh"
 	if d := strings.TrimSpace(panelDomain); d != "" {
-		install = "VPSDECK_DOMAIN=" + d + " " + install
+		install = "LIBRECP_DOMAIN=" + d + " " + install
 	}
 	return "#cloud-config\npackage_update: true\nruncmd:\n  - [ sh, -c, " + strconv.Quote(install) + " ]\n"
 }
@@ -356,7 +356,7 @@ func (c *CloudAPI) CreateServer(ctx context.Context, req CloudCreateRequest) (Cl
 	}
 	userData := ""
 	if req.Bootstrap {
-		userData = CloudInitVPSDeck(req.PanelDomain)
+		userData = CloudInitLibreCP(req.PanelDomain)
 	}
 	switch c.Provider {
 	case "hetzner":

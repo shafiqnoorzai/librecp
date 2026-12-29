@@ -11,7 +11,7 @@ import (
 	"time"
 )
 
-// HostInfo describes the machine VPSDeck is running on.
+// HostInfo describes the machine LibreCP is running on.
 type HostInfo struct {
 	Hostname    string  `json:"hostname"`
 	OS          string  `json:"os"`

@@ -40,7 +40,7 @@ export async function render(view) {
       <div class="form-error" id="notify-error" role="alert"></div>
       <section class="panel" style="margin-bottom:16px">
         <div class="panel-head">
-          <div class="panel-title-row"><div class="panel-title">Alert delivery</div><div class="panel-sub">Choose how VPSDeck reaches you</div></div>
+          <div class="panel-title-row"><div class="panel-title">Alert delivery</div><div class="panel-sub">Choose how LibreCP reaches you</div></div>
           <label class="check"><input type="checkbox" id="nt-enabled" ${c.enabled ? "checked" : ""}><span><strong>Alerts enabled</strong></span></label>
         </div>
         <div class="panel-body">
@@ -69,7 +69,7 @@ export async function render(view) {
               </select></div>
               <div class="field"><label for="nt-smtp-user">Username <span class="muted">(optional)</span></label><input class="input mono" id="nt-smtp-user" value="${esc(c.smtp_username || "")}" autocomplete="off" spellcheck="false"></div>
               <div class="field span-2"><label for="nt-smtp-pass">Password</label><input class="input" id="nt-smtp-pass" type="password" autocomplete="new-password" placeholder="${c.smtp_password_set ? "Saved — leave blank to keep" : "SMTP password"}"></div>
-              <div class="field"><label for="nt-smtp-from">From address</label><input class="input mono" id="nt-smtp-from" value="${esc(c.smtp_from || "")}" placeholder="vpsdeck@example.com" autocomplete="off" spellcheck="false"></div>
+              <div class="field"><label for="nt-smtp-from">From address</label><input class="input mono" id="nt-smtp-from" value="${esc(c.smtp_from || "")}" placeholder="librecp@example.com" autocomplete="off" spellcheck="false"></div>
               <div class="field"><label for="nt-smtp-to">To addresses</label><input class="input mono" id="nt-smtp-to" value="${esc(c.smtp_to || "")}" placeholder="you@example.com, ops@example.com" autocomplete="off" spellcheck="false"></div>
             </div>
             <div class="row wrap" style="margin-top:14px;gap:8px">
@@ -112,9 +112,9 @@ export async function render(view) {
               </div>
               <div class="field" style="margin-top:16px">
                 <label class="check"><input type="checkbox" id="nt-webhook-enabled" ${c.webhook_enabled ? "checked" : ""}><span><strong>Generic JSON webhook</strong></span></label>
-                <input class="input mono" id="nt-webhook-url" type="password" placeholder="${c.webhook_url_set ? "Saved — leave blank to keep" : "https://example.com/hooks/vpsdeck"}" autocomplete="new-password" spellcheck="false">
+                <input class="input mono" id="nt-webhook-url" type="password" placeholder="${c.webhook_url_set ? "Saved — leave blank to keep" : "https://example.com/hooks/librecp"}" autocomplete="new-password" spellcheck="false">
                 <input class="input mono" id="nt-webhook-secret" type="password" style="margin-top:8px" placeholder="${c.webhook_secret_set ? "Signing secret saved — leave blank to keep" : "Signing secret (optional)"}" autocomplete="new-password" spellcheck="false">
-                <div class="hint">POSTs JSON <code>{source, event, subject, message, host, timestamp}</code> with <code>X-VPSDeck-Event</code>; if a secret is set, <code>X-VPSDeck-Signature: sha256=HMAC(body)</code> is added. Webhook URLs are stored encrypted and never returned by the API.</div>
+                <div class="hint">POSTs JSON <code>{source, event, subject, message, host, timestamp}</code> with <code>X-LibreCP-Event</code>; if a secret is set, <code>X-LibreCP-Signature: sha256=HMAC(body)</code> is added. Webhook URLs are stored encrypted and never returned by the API.</div>
                 <div class="row wrap" style="gap:8px;margin-top:8px"><button type="button" class="btn btn-sm" data-test-channel="webhook">${icon("send")}Send test webhook</button><span class="form-note" style="align-self:center">${c.webhook_url_set ? "Webhook URL is saved." : "No webhook URL saved."}</span></div>
               </div>
             </div>

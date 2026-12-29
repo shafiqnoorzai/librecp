@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/integrations"
+	"github.com/shafiqnoorzai/librecp/internal/integrations"
 )
 
 func validCFRecordID(id string) bool {
@@ -31,7 +31,7 @@ func (s *Server) cloudflareClient() (*integrations.Cloudflare, error) {
 	if strings.TrimSpace(token) == "" {
 		return nil, errors.New("Cloudflare is not connected. Add an API token first.")
 	}
-	return &integrations.Cloudflare{Token: strings.TrimSpace(token), BaseURL: strings.TrimSpace(os.Getenv("VPSDECK_CLOUDFLARE_API_URL")), Client: s.appHTTP}, nil
+	return &integrations.Cloudflare{Token: strings.TrimSpace(token), BaseURL: strings.TrimSpace(os.Getenv("LIBRECP_CLOUDFLARE_API_URL")), Client: s.appHTTP}, nil
 }
 
 func (s *Server) handleGetCloudflare(w http.ResponseWriter, r *http.Request) {
@@ -102,7 +102,7 @@ func (s *Server) handleUpdateCloudflare(w http.ResponseWriter, r *http.Request) 
 		existing, _ := s.store.GetSetting(cloudflareTokenKey)
 		if strings.TrimSpace(existing) != "" && (req.AutoDNS != nil || req.AutoDNSProxied != nil) {
 			s.audit(r, "cloudflare.update", "Cloudflare DNS automation", "success", fmt.Sprintf("auto_dns=%v proxied=%v", s.cloudflareAutoDNSEnabled(), s.cloudflareAutoDNSProxied()))
-			cf := &integrations.Cloudflare{Token: strings.TrimSpace(existing), BaseURL: strings.TrimSpace(os.Getenv("VPSDECK_CLOUDFLARE_API_URL")), Client: s.appHTTP}
+			cf := &integrations.Cloudflare{Token: strings.TrimSpace(existing), BaseURL: strings.TrimSpace(os.Getenv("LIBRECP_CLOUDFLARE_API_URL")), Client: s.appHTTP}
 			ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 			defer cancel()
 			zones, _ := cf.ListZones(ctx)
@@ -118,7 +118,7 @@ func (s *Server) handleUpdateCloudflare(w http.ResponseWriter, r *http.Request) 
 		s.fail(w, http.StatusBadRequest, "Enter a Cloudflare API token.")
 		return
 	}
-	cf := &integrations.Cloudflare{Token: tok, BaseURL: strings.TrimSpace(os.Getenv("VPSDECK_CLOUDFLARE_API_URL")), Client: s.appHTTP}
+	cf := &integrations.Cloudflare{Token: tok, BaseURL: strings.TrimSpace(os.Getenv("LIBRECP_CLOUDFLARE_API_URL")), Client: s.appHTTP}
 	ctx, cancel := context.WithTimeout(r.Context(), 20*time.Second)
 	defer cancel()
 	zones, err := cf.ListZones(ctx)

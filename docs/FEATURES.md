@@ -1,6 +1,6 @@
 # Feature research and scope
 
-VPSDeck's feature set was assembled from the public feature pages and documentation of established server control panels and the tools it integrates with (reviewed December 2026). The goal was not to clone any one panel, but to cover the jobs a single-VPS operator actually needs on Debian and Ubuntu.
+LibreCP's feature set was assembled from the public feature pages and documentation of established server control panels and the tools it integrates with (reviewed December 2026). The goal was not to clone any one panel, but to cover the jobs a single-VPS operator actually needs on Debian and Ubuntu.
 
 ## Sources reviewed
 
@@ -21,7 +21,7 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 
 ## Feature matrix
 
-| Capability | Common in panels | VPSDeck 0.45.0 |
+| Capability | Common in panels | LibreCP 0.45.0 |
 | --- | --- | --- |
 | Static, PHP and reverse-proxy websites | Yes | Yes — Caddy blocks with validation and rollback |
 | Automatic HTTPS / custom certificates | Yes | Yes — Let's Encrypt via Caddy, internal, custom files, or HTTP only |
@@ -51,26 +51,26 @@ VPSDeck's feature set was assembled from the public feature pages and documentat
 | Per-site PHP limits | Yes | Yes — `.user.ini` managed block per PHP website: memory_limit, upload_max_filesize, post_max_size, max_execution_time, display_errors (validated, existing lines preserved) |
 | Per-site redirects, HSTS, headers & caching | Yes | Yes — Edge settings per website: path redirects (301/302/307/308), HSTS (+ includeSubDomains), custom response headers and static-asset Cache-Control, rendered into Caddy with validation and rollback |
 | Server / panel restart | Yes | Yes — admin-only Restart panel (self re-exec, services untouched) and Reboot server (`systemctl reboot`, typed REBOOT confirmation), dry-run safe and audited |
-| Cloud provider APIs (Hetzner / DigitalOcean / Vultr / Linode) | Yes | Yes — connect API tokens, list servers, create servers with region/size/OS/SSH-key dropdowns plus inline SSH key upload, optional cloud-init VPSDeck bootstrap, delete with typed confirmation, start/stop/reboot |
+| Cloud provider APIs (Hetzner / DigitalOcean / Vultr / Linode) | Yes | Yes — connect API tokens, list servers, create servers with region/size/OS/SSH-key dropdowns plus inline SSH key upload, optional cloud-init LibreCP bootstrap, delete with typed confirmation, start/stop/reboot |
 | Website DNS checks | Yes | Yes — per-site DNS check modal: A/AAAA/www (CNAME)/MX/SPF compared with server IPs and mail hosting, OK/Warning/Missing/Wrong badges with expected vs found and hints |
 | Cloudflare DNS/TLS | Yes | Yes — API token connection, zone records (A/AAAA/CNAME/TXT/MX) create/list/edit/delete, proxy toggle, SSL mode + Always Use HTTPS, automatic A/AAAA/www CNAME creation, update and cleanup for websites, one-click sync for existing sites with ownership tracking + confirmation diff preview, and a per-website DNS check comparing expected records with the Cloudflare zone (OK / Missing / Wrong per record, with a Fix with sync action) |
 | Git deployment / staging | Yes | Git deploy per static/PHP website: repo URL + branch, clone on empty root, fetch/reset on later deploys; every deploy snapshots the site (before-deploy + deployed state, newest 10 kept) and the Git modal lists releases with one-click rollback (safety snapshot first); no separate staging environment yet |
 | Mail deliverability | Yes | Deliverability page: SPF, DKIM, DMARC policy, MX, A/AAAA, PTR checks per mail domain + Postfix queue status |
-| Multi-server management | Yes | Servers page: local + remote VPSDeck instances over the REST API with Bearer tokens, health/version/metrics checks (monitoring/automation foundation; no remote mutations yet) |
+| Multi-server management | Yes | Servers page: local + remote LibreCP instances over the REST API with Bearer tokens, health/version/metrics checks (monitoring/automation foundation; no remote mutations yet) |
 | Users, roles & API tokens | Yes | Yes — Administrator / Operator / Viewer roles enforced server-side, admin Users page, per-user API bearer tokens with scopes (read-only, sites, backups, cloud), expiry and revoke; Active sessions list with per-session revoke and sign out other sessions |
-| Logs viewer | Yes | Yes — Logs page for VPSDeck, Caddy, PHP-FPM, SSH/fail2ban, mail and Docker containers with source picker, filter, auto-refresh and download |
+| Logs viewer | Yes | Yes — Logs page for LibreCP, Caddy, PHP-FPM, SSH/fail2ban, mail and Docker containers with source picker, filter, auto-refresh and download |
 | Firewall / fail2ban / SSH hardening / unattended updates | Yes | Yes — Security page: UFW rules + enable/disable with SSH guard, SSH drop-in validation/reload/rollback with key safety check, SSH key manager (list/add/remove authorized_keys with fingerprints), fail2ban jails + unban, unattended-upgrades & pending update counts |
 | 2FA | Yes | Yes — TOTP authenticator apps with ±30s window, 8 one-time recovery codes, two-step login challenge, enable/disable in Settings, audit entries, optional "require 2FA for all administrators" policy with forced enrollment at sign-in |
-| Cron / scheduled tasks | Yes | Yes — managed cron editor (validated 5-field schedules, presets, enable/disable, edit/delete, writes /etc/cron.d/vpsdeck-managed as root) |
+| Cron / scheduled tasks | Yes | Yes — managed cron editor (validated 5-field schedules, presets, enable/disable, edit/delete, writes /etc/cron.d/librecp-managed as root) |
 | One-click app catalogue | Yes | Yes — 10 curated apps: WordPress, phpBB, Flarum, Simple Machines Forum (native PHP installs), Adminer, Roundcube (webmail), Uptime Kuma, Vaultwarden, Gitea, n8n (managed Compose stacks); installed container apps get Update/Restart/Logs; more via the Compose editor |
 | Control panel self-update | Sometimes | Yes — dashboard Update button, GitHub release check, SHA-256 verified archive, atomic binary replace and automatic re-exec |
 
 ## Product decisions
 
 - **Single binary + embedded UI.** The Go server embeds the full frontend (HTML, CSS, JS modules, fonts), so deployment is one binary and one SQLite file. No Node.js runtime is needed on the VPS.
-- **Integrate the distro's real tools.** Caddy, BIND, Docker, MariaDB/MySQL, PostgreSQL and Docker Mailserver are the source of truth for their domains. VPSDeck orchestrates them through CLI calls without a shell, validates generated files, and restores previous configs when a reload fails.
+- **Integrate the distro's real tools.** Caddy, BIND, Docker, MariaDB/MySQL, PostgreSQL and Docker Mailserver are the source of truth for their domains. LibreCP orchestrates them through CLI calls without a shell, validates generated files, and restores previous configs when a reload fails.
 - **SQLite mirrors only panel metadata.** Mailboxes, aliases and DKIM values are mirrored for display because Docker Mailserver is authoritative; passwords are never stored. DNS records, domains, website settings, users, sessions and audit history live in SQLite.
 - **Safe by construction.** Argument arrays instead of shell strings, strict identifier/hostname/port validation, CSRF tokens, HTTP-only session cookies, bcrypt(11), CSP and clickjacking headers, secret env masking in the inspect drawer, typed confirmation for destructive actions.
-- **File manager without a filesystem backdoor.** 0.2.0 adds file management scoped to `VPSDECK_WEB_ROOT` and static/PHP site roots. Relative paths are parsed strictly (no `..`, absolute paths, NUL or control characters), every parent component is checked with `Lstat` so symlinks are never followed, and writes are atomic with mode/owner preservation. This covers the file-management need without exposing `/etc` or the rest of the host.
+- **File manager without a filesystem backdoor.** 0.2.0 adds file management scoped to `LIBRECP_WEB_ROOT` and static/PHP site roots. Relative paths are parsed strictly (no `..`, absolute paths, NUL or control characters), every parent component is checked with `Lstat` so symlinks are never followed, and writes are atomic with mode/owner preservation. This covers the file-management need without exposing `/etc` or the rest of the host.
 - **One-click installs that finish the job.** 0.3.0's App store pairs official PHP archives with each app's own unattended installer (`wp_install`, `phpbbcli.php install`, `php flarum install`) and generates a dedicated MariaDB database/user plus admin credentials. Container apps use the same validated Compose deployment and Caddy HTTPS proxy as manual stacks. Archives are extracted with strict path/symlink/size checks, application admin passwords are shown once and never stored, and failed installs roll back the site, database, files and stack they created.
 - **Panel updates from the panel itself.** 0.4.0 adds a dashboard update check against GitHub releases and a verified self-update: checksum from the release's `checksums.txt`, safe extraction, atomic replacement beside the running binary, then re-exec in place so the service keeps the same PID and sessions survive. SSH is only needed if something breaks.

@@ -30,7 +30,7 @@ function tableHTML() {
     return `<div class="panel"><div class="empty">
       <div class="empty-icon">${icon("archive")}</div>
       <h3>No backups yet</h3>
-      <p>Create a local snapshot of panel state or a website's files. Database dumps are created from the Databases page. Backups live under the VPSDeck data directory and can be downloaded from here.</p>
+      <p>Create a local snapshot of panel state or a website's files. Database dumps are created from the Databases page. Backups live under the LibreCP data directory and can be downloaded from here.</p>
       <button type="button" class="btn btn-primary" data-new-backup>${icon("plus")}Create backup</button>
     </div></div>`;
   }
@@ -114,7 +114,7 @@ function offsiteHTML() {
     <div class="panel-body">
       <div class="backup-sched-grid">
         <div><span class="backup-sched-label">Destination</span><b>${esc(typeLabel)}</b><span>${o.configured ? esc(o.url || "") : "Add an off-site destination so a lost server doesn't mean lost backups."}</span></div>
-        <div><span class="backup-sched-label">Remote path</span><b>${o.configured ? esc(o.prefix || "vpsdeck") : "—"}</b><span>${o.configured ? (o.type === "s3" ? `Bucket ${esc(o.bucket || "")} · ${esc(o.region || "")}` : `User ${esc(o.user || "(none)")}`) + (o.encrypt ? " · AES-256-GCM encrypted" : "") : "Encryption optional (AES-256-GCM with scrypt KDF)."}</span></div>
+        <div><span class="backup-sched-label">Remote path</span><b>${o.configured ? esc(o.prefix || "librecp") : "—"}</b><span>${o.configured ? (o.type === "s3" ? `Bucket ${esc(o.bucket || "")} · ${esc(o.region || "")}` : `User ${esc(o.user || "(none)")}`) + (o.encrypt ? " · AES-256-GCM encrypted" : "") : "Encryption optional (AES-256-GCM with scrypt KDF)."}</span></div>
         <div><span class="backup-sched-label">Last sync</span><b>${o.last_at ? `${esc(fmtDateTime(o.last_at))} <span class="badge ${lastCls}">${esc(o.last_status || "")}</span>` : "Never"}</b><span>${o.last_at ? esc(o.last_detail || "") : (o.pending ? `${o.pending} backup${o.pending === 1 ? "" : "s"} waiting to upload.` : "No uploads yet.")}</span></div>
       </div>
       <div class="row wrap" style="margin-top:14px;gap:8px">
@@ -129,7 +129,7 @@ function offsiteHTML() {
 }
 
 function openOffsiteModal() {
-  const o = offsite || { type: "webdav", url: "", user: "", bucket: "", region: "", prefix: "vpsdeck", encrypt: false };
+  const o = offsite || { type: "webdav", url: "", user: "", bucket: "", region: "", prefix: "librecp", encrypt: false };
   const type = o.type || "webdav";
   const body = `<form id="offsite-form" novalidate>
     <div class="form-error" id="offsite-error" role="alert"></div>
@@ -152,7 +152,7 @@ function openOffsiteModal() {
         <div class="field"><label for="os-secret">Secret access key</label><input class="input mono" id="os-secret" type="password" placeholder="${o.has_secret_key ? "Saved — leave blank to keep" : ""}" autocomplete="new-password"></div>
       </div>
     </div>
-    <div class="field"><label for="os-prefix">Remote folder / prefix</label><input class="input mono" id="os-prefix" value="${esc(o.prefix || "vpsdeck")}" autocomplete="off" spellcheck="false"></div>
+    <div class="field"><label for="os-prefix">Remote folder / prefix</label><input class="input mono" id="os-prefix" value="${esc(o.prefix || "librecp")}" autocomplete="off" spellcheck="false"></div>
     <div class="field"><label class="check"><input type="checkbox" id="os-encrypt" ${o.encrypt ? "checked" : ""}><span>Encrypt backups before upload (AES-256-GCM, scrypt key derivation)</span></label>
       <div class="hint">Uploaded files get a <code>.enc</code> suffix; local copies stay unchanged. Keep the passphrase safe — it cannot be recovered.</div></div>
     <div class="field"><label for="os-passphrase">Encryption passphrase</label><input class="input" id="os-passphrase" type="password" placeholder="${o.has_passphrase ? "Saved — leave blank to keep" : "Choose a strong passphrase"}" autocomplete="new-password">
@@ -283,7 +283,7 @@ function openScheduleModal() {
   </form>`;
   const m = openModal({
     title: "Automatic backup schedule",
-    sub: "Choose when VPSDeck runs backups and how long to keep automatic copies",
+    sub: "Choose when LibreCP runs backups and how long to keep automatic copies",
     size: "wide",
     body,
     footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="sc-save">${icon("save")}Save schedule</button>`,
@@ -364,7 +364,7 @@ async function openBackupModal() {
       <div class="segmented" id="backup-kind"><button type="button" class="active" data-kind="panel">${icon("archive")}Panel state</button><button type="button" data-kind="site" ${sites.length ? "" : "disabled"}>${icon("globe")}Website files</button></div>
     </div>
     <div id="backup-kind-panel" style="margin-top:16px">
-      <div class="notice">${icon("info")}<div>A consistent snapshot of the VPSDeck SQLite database, packaged as <code>vpsdeck.db</code> with a small metadata file. Website files and mail data are not included.</div></div>
+      <div class="notice">${icon("info")}<div>A consistent snapshot of the LibreCP SQLite database, packaged as <code>librecp.db</code> with a small metadata file. Website files and mail data are not included.</div></div>
     </div>
     <div id="backup-kind-site" class="hidden" style="margin-top:16px">
       <div class="field"><label for="bk-site">Website</label><select class="input" id="bk-site">${siteOptions || `<option value="">No static or PHP websites found</option>`}</select><div class="hint">Archives the document root as a <code>.tar.gz</code>. Regular files and folders are included; symlinks and special files are skipped. Database dumps are separate, from the Databases page.</div></div>
@@ -449,7 +449,7 @@ async function openOffsiteBrowser() {
       const key = btn.dataset.offsiteRestore;
       const ok = await confirmDialog({
         title: "Restore off-site backup?",
-        message: `Download, decrypt and restore <code>${esc(key)}</code>? VPSDeck creates a safety backup first. If this is a panel snapshot, the panel will restart to apply it.`,
+        message: `Download, decrypt and restore <code>${esc(key)}</code>? LibreCP creates a safety backup first. If this is a panel snapshot, the panel will restart to apply it.`,
         confirmText: "Restore backup",
         danger: true,
       });
@@ -460,7 +460,7 @@ async function openOffsiteBrowser() {
         toast(res.message || "Off-site backup restored.", "success");
         m.close();
         if (res.restarting) {
-          toast("VPSDeck is restarting to apply the restored database…", "warn");
+          toast("LibreCP is restarting to apply the restored database…", "warn");
           setTimeout(() => location.reload(), 3500);
         } else {
           await reload();
@@ -482,8 +482,8 @@ async function restoreBackup(b, btn) {
   const ok = await confirmDialog({
     title: `Restore ${meta.label.toLowerCase()} backup?`,
     message: isPanel
-      ? `Restore ${what} from <code>${esc(b.filename)}</code>? VPSDeck saves a safety snapshot, stages the restore and restarts itself; the panel will be briefly unavailable.`
-      : `Restore ${what} from <code>${esc(b.filename)}</code>? Current data will be replaced. VPSDeck creates an automatic safety backup first so you can go back if needed.`,
+      ? `Restore ${what} from <code>${esc(b.filename)}</code>? LibreCP saves a safety snapshot, stages the restore and restarts itself; the panel will be briefly unavailable.`
+      : `Restore ${what} from <code>${esc(b.filename)}</code>? Current data will be replaced. LibreCP creates an automatic safety backup first so you can go back if needed.`,
     confirmText: isPanel ? "Restore panel snapshot" : "Restore backup",
     danger: true,
   });
@@ -493,11 +493,11 @@ async function restoreBackup(b, btn) {
     const res = await api(`/backups/${b.id}/restore`, { method: "POST", body: { confirm: true } });
     toast(res.message || "Backup restored.", "success");
     if (isPanel && res.restarting) {
-      toast("VPSDeck is restarting to apply the restored database…", "warn");
+      toast("LibreCP is restarting to apply the restored database…", "warn");
       setTimeout(() => location.reload(), 3500);
     } else {
       await reload();
-      if (isPanel) toast("Panel snapshot staged. Restart VPSDeck to apply it.", "warn");
+      if (isPanel) toast("Panel snapshot staged. Restart LibreCP to apply it.", "warn");
     }
   } catch (e) {
     setBusy(btn, false);
@@ -549,7 +549,7 @@ export async function render(view, query) {
     <div class="section" id="backup-schedule-area">${scheduleHTML()}</div>
     <div class="section" id="backup-offsite-area">${offsiteHTML()}</div>
     <div class="section" id="backups-area">${tableHTML()}</div>
-    <div class="notice dns-info">${icon("info")}<div><strong>Website and database backups can be restored from the list above.</strong> A safety backup is created first. Panel snapshots are restored manually by stopping VPSDeck and replacing <code>vpsdeck.db</code>. Backups are stored in <code>${esc(data.directory || "")}</code>.</div></div>`;
+    <div class="notice dns-info">${icon("info")}<div><strong>Website and database backups can be restored from the list above.</strong> A safety backup is created first. Panel snapshots are restored manually by stopping LibreCP and replacing <code>librecp.db</code>. Backups are stored in <code>${esc(data.directory || "")}</code>.</div></div>`;
   view.addEventListener("click", async (e) => {
     const btn = e.target.closest("button");
     if (!btn) return;

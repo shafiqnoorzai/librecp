@@ -88,10 +88,10 @@ function containersHTML() {
 function composeHTML() {
   const list = data.compose || [];
   if (list.length === 0) {
-    return `<div class="panel"><div class="empty"><div class="empty-icon">${icon("layers")}</div><h3>No Compose stacks</h3><p>Describe one or more services in a Compose file and VPSDeck runs it as a managed project. Stacks from other folders appear here as read-only.</p><button type="button" class="btn btn-primary" data-new-stack>${icon("plus")}New Compose stack</button></div></div>`;
+    return `<div class="panel"><div class="empty"><div class="empty-icon">${icon("layers")}</div><h3>No Compose stacks</h3><p>Describe one or more services in a Compose file and LibreCP runs it as a managed project. Stacks from other folders appear here as read-only.</p><button type="button" class="btn btn-primary" data-new-stack>${icon("plus")}New Compose stack</button></div></div>`;
   }
   return `<div class="stack-grid">${list.map((s) => {
-    const display = s.managed && s.slug ? s.slug : (s.name.startsWith("vpsdeck-") ? s.name.slice(8) : s.name);
+    const display = s.managed && s.slug ? s.slug : (s.name.startsWith("librecp-") ? s.name.slice(8) : s.name);
     const status = String(s.status || "");
     const notCreated = status.includes("not created");
     const actions = s.managed
@@ -100,7 +100,7 @@ function composeHTML() {
          <button type="button" class="btn btn-sm btn-icon btn-ghost" data-delete-stack="${esc(display)}" title="Remove stack" aria-label="Remove stack ${esc(display)}" style="color:var(--red);margin-left:auto">${icon("trash")}</button>`
       : `<span class="form-note">Manage this project from its own directory.</span>`;
     return `<article class="stack-card">
-      <div class="stack-top"><span class="tile tile-violet" style="background:var(--violet-soft);color:var(--violet)">${icon("layers")}</span><div style="min-width:0;flex:1"><div class="stack-name">${esc(display)}</div><div class="cell-sub">${s.managed ? "vpsdeck-" + esc(s.slug || display) : esc(s.name)}</div></div></div>
+      <div class="stack-top"><span class="tile tile-violet" style="background:var(--violet-soft);color:var(--violet)">${icon("layers")}</span><div style="min-width:0;flex:1"><div class="stack-name">${esc(display)}</div><div class="cell-sub">${s.managed ? "librecp-" + esc(s.slug || display) : esc(s.name)}</div></div></div>
       <div class="row wrap">${statusBadge(s.status || "unknown")}${s.managed ? `<span class="badge badge-accent">Managed here</span>` : `<span class="badge">External project</span>`}</div>
       <div class="stack-path" title="${esc(s.config_files || "")}">${esc(s.config_files || "No compose file path reported")}</div>
       <div class="stack-actions">${actions}</div>
@@ -184,7 +184,7 @@ function paintBody() {
   const body = viewEl?.querySelector("#docker-body");
   if (!body) return;
   if (!data.available) {
-    body.innerHTML = `<div class="panel"><div class="empty"><div class="empty-icon">${icon("box")}</div><h3>Docker isn't reachable</h3><p>${esc(data.error || "The Docker daemon did not answer.")}</p><div class="code-block" style="text-align:left;margin-top:8px"># Debian 12 / 13 (the CLI is a separate package)\nsudo apt install docker.io docker-cli docker-compose\n# Ubuntu 22.04 / 24.04 / 26.04\nsudo apt install docker.io docker-compose-v2\n# Start the daemon on either\nsudo systemctl enable --now docker</div><p style="margin-top:12px;font-size:12.5px">Or re-run <code>vpsdeck-install.sh</code>; it installs the right Docker packages for your distribution.</p></div></div>`;
+    body.innerHTML = `<div class="panel"><div class="empty"><div class="empty-icon">${icon("box")}</div><h3>Docker isn't reachable</h3><p>${esc(data.error || "The Docker daemon did not answer.")}</p><div class="code-block" style="text-align:left;margin-top:8px"># Debian 12 / 13 (the CLI is a separate package)\nsudo apt install docker.io docker-cli docker-compose\n# Ubuntu 22.04 / 24.04 / 26.04\nsudo apt install docker.io docker-compose-v2\n# Start the daemon on either\nsudo systemctl enable --now docker</div><p style="margin-top:12px;font-size:12.5px">Or re-run <code>librecp-install.sh</code>; it installs the right Docker packages for your distribution.</p></div></div>`;
     return;
   }
   body.innerHTML = `<div class="count-strip">${summaryHTML()}</div>
@@ -422,13 +422,13 @@ async function openComposeModal(slug = null) {
   const body = `<form id="compose-form" novalidate>
     <div class="form-error" id="compose-error" role="alert"></div>
     <div class="form-grid one">
-      <div class="field"><label for="cmp-name">Stack name <span class="req">*</span></label><input class="input mono" id="cmp-name" value="${esc(slug || "")}" ${editing ? "disabled" : ""} placeholder="my-app" autocomplete="off" spellcheck="false"><div class="hint">Lowercase letters, digits, dash or underscore (2-31 chars). Docker Compose project: <code>vpsdeck-${esc(slug || "<name>")}</code>.</div></div>
-      <div class="field"><label for="cmp-yaml">docker-compose.yml</label><textarea class="input mono" id="cmp-yaml" rows="16" spellcheck="false" autocapitalize="off">${esc(yamlText)}</textarea><div class="hint">Validated with <code>docker compose config</code> before anything starts. Stored under the VPSDeck data directory with mode 0600.</div></div>
+      <div class="field"><label for="cmp-name">Stack name <span class="req">*</span></label><input class="input mono" id="cmp-name" value="${esc(slug || "")}" ${editing ? "disabled" : ""} placeholder="my-app" autocomplete="off" spellcheck="false"><div class="hint">Lowercase letters, digits, dash or underscore (2-31 chars). Docker Compose project: <code>librecp-${esc(slug || "<name>")}</code>.</div></div>
+      <div class="field"><label for="cmp-yaml">docker-compose.yml</label><textarea class="input mono" id="cmp-yaml" rows="16" spellcheck="false" autocapitalize="off">${esc(yamlText)}</textarea><div class="hint">Validated with <code>docker compose config</code> before anything starts. Stored under the LibreCP data directory with mode 0600.</div></div>
     </div>
   </form>`;
   const m = openModal({
     title: editing ? "Edit Compose stack" : "New Compose stack",
-    sub: editing ? `Update <code>vpsdeck-${esc(slug)}</code> and redeploy. Changed images are pulled.` : "Write a Compose file and VPSDeck validates the YAML, starts the project and tracks it for you.",
+    sub: editing ? `Update <code>librecp-${esc(slug)}</code> and redeploy. Changed images are pulled.` : "Write a Compose file and LibreCP validates the YAML, starts the project and tracks it for you.",
     size: "xl",
     body,
     footer: `<button type="button" class="btn" data-cancel>Cancel</button><button type="button" class="btn btn-primary" id="compose-save">${icon("play")}${editing ? "Save and redeploy" : "Validate and deploy"}</button>`,

@@ -1,15 +1,15 @@
-# Contributing to VPSDeck
+# Contributing to LibreCP
 
-Thanks for taking a look. VPSDeck is intentionally small: a Go 1.24 backend, an embedded SQLite store, an embedded vanilla-JS frontend, and integrations with Debian/Ubuntu host tools.
+Thanks for taking a look. LibreCP is intentionally small: a Go 1.24 backend, an embedded SQLite store, an embedded vanilla-JS frontend, and integrations with Debian/Ubuntu host tools.
 
 ## Development setup
 
 ```bash
-git clone https://github.com/shafiqnoorzai/vpsdeck.git
-cd vpsdeck
+git clone https://github.com/shafiqnoorzai/librecp.git
+cd librecp
 go test ./...
 make build
-make run   # dry-run on http://127.0.0.1:18080 with data in /tmp/vpsdeck-dev
+make run   # dry-run on http://127.0.0.1:18080 with data in /tmp/librecp-dev
 ```
 
 Requirements: Go 1.24+ and a browser. No Node.js or npm is needed to run or build the panel.
@@ -18,7 +18,7 @@ On first visit, create the administrator account. `make run` enables dry-run mod
 
 ## Project layout
 
-- `cmd/vpsdeck` — CLI entrypoint (`serve`, `doctor`, `version`)
+- `cmd/librecp` — CLI entrypoint (`serve`, `doctor`, `version`)
 - `internal/config` — environment configuration
 - `internal/store` — SQLite schema and queries
 - `internal/system` — host metrics, metrics collector, systemd helpers, command runner interface

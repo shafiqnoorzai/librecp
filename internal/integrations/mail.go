@@ -15,11 +15,11 @@ import (
 	"strings"
 	"time"
 
-	"github.com/shafiqnoorzai/vpsdeck/internal/system"
+	"github.com/shafiqnoorzai/librecp/internal/system"
 )
 
 // Mail integrates with a Docker Mailserver (DMS) container deployed from
-// VPSDeck. DMS owns SMTP/IMAP/mailbox storage; VPSDeck provisions accounts via
+// LibreCP. DMS owns SMTP/IMAP/mailbox storage; LibreCP provisions accounts via
 // the official `setup` CLI and mirrors metadata in SQLite for display.
 type Mail struct {
 	Container string
@@ -65,8 +65,8 @@ func (m *Mail) Status(ctx context.Context) MailContainerStatus {
 
 // composeYAML builds the stack file for the configured container and hostname.
 func (m *Mail) composeYAML(hostname string) string {
-	return fmt.Sprintf(`# Managed by VPSDeck. Compose file for the Docker Mailserver stack.
-name: vpsdeck-mail
+	return fmt.Sprintf(`# Managed by LibreCP. Compose file for the Docker Mailserver stack.
+name: librecp-mail
 services:
   mailserver:
     image: ghcr.io/docker-mailserver/docker-mailserver:latest
@@ -101,7 +101,7 @@ services:
 
 func (m *Mail) envFile(adminEmail string) string {
 	lines := []string{
-		"# Managed by VPSDeck. Docker Mailserver environment.",
+		"# Managed by LibreCP. Docker Mailserver environment.",
 		"TZ=UTC",
 		"SSL_TYPE=manual",
 		"SSL_CERT_PATH=/etc/ssl/mail/fullchain.pem",
@@ -159,7 +159,7 @@ func (m *Mail) Deploy(ctx context.Context, hostname, adminEmail string) error {
 	if _, err := m.Runner.LookPath("docker"); err != nil {
 		return fmt.Errorf("docker is not installed or not on PATH")
 	}
-	baseArgs := []string{"compose", "-p", "vpsdeck-mail", "-f", m.ComposePath()}
+	baseArgs := []string{"compose", "-p", "librecp-mail", "-f", m.ComposePath()}
 	cctx, cancel := system.WithTimeout(ctx, 30*time.Second)
 	_, stderr, err := m.Runner.Run(cctx, "", nil, "docker", append(baseArgs, "config", "-q")...)
 	cancel()
@@ -206,7 +206,7 @@ func (m *Mail) ensureCerts(hostname string) error {
 	now := time.Now()
 	tpl := x509.Certificate{
 		SerialNumber: serial,
-		Subject:      pkix.Name{CommonName: hostname, Organization: []string{"VPSDeck Mail"}},
+		Subject:      pkix.Name{CommonName: hostname, Organization: []string{"LibreCP Mail"}},
 		NotBefore:    now.Add(-time.Hour),
 		NotAfter:     now.AddDate(1, 0, 0),
 		KeyUsage:     x509.KeyUsageDigitalSignature | x509.KeyUsageKeyEncipherment,

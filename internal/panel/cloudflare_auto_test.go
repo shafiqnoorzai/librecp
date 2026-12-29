@@ -74,8 +74,8 @@ func TestCloudflareAutoDNSOnSiteLifecycle(t *testing.T) {
 		}
 	}))
 	defer mock.Close()
-	t.Setenv("VPSDECK_CLOUDFLARE_API_URL", mock.URL)
-	t.Setenv("VPSDECK_PUBLIC_IPS", "203.0.113.20,2001:db8::20")
+	t.Setenv("LIBRECP_CLOUDFLARE_API_URL", mock.URL)
+	t.Setenv("LIBRECP_PUBLIC_IPS", "203.0.113.20,2001:db8::20")
 	srv, c, cfg := newFileTestServer(t)
 	// Connect Cloudflare with default automation enabled.
 	conn := c.expect("PUT", "/api/cloudflare", map[string]any{"token": "cf-token"}, 200)

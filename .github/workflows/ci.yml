@@ -24,6 +24,6 @@ jobs:
       - name: Test
         run: go test ./...
       - name: Build
-        run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/shafiqnoorzai/vpsdeck/internal/config.Version=ci" -o /tmp/vpsdeck ./cmd/vpsdeck
+        run: CGO_ENABLED=0 go build -trimpath -ldflags "-s -w -X github.com/shafiqnoorzai/librecp/internal/config.Version=ci" -o /tmp/librecp ./cmd/librecp
       - name: Smoke test the binary
-        run: /tmp/vpsdeck version && /tmp/vpsdeck help >/dev/null
+        run: /tmp/librecp version && /tmp/librecp help >/dev/null

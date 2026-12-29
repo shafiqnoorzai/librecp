@@ -32,10 +32,15 @@ func validateGitRepo(repo string) (string, error) {
 	if err != nil || (u.Scheme != "https" && u.Scheme != "http" && u.Scheme != "ssh") || u.Host == "" {
 		return "", errors.New("repository URL must start with https://, http://, ssh:// or git@host:path")
 	}
-	if u.User != nil {
+	// Never put HTTP deploy tokens in remote URLs: Git persists the origin URL
+	// in .git/config, which lives inside the website document root. Use an SSH
+	// deploy key for private repositories instead.
+	if (u.Scheme == "https" || u.Scheme == "http") && u.User != nil {
+		return "", errors.New("do not embed credentials in repository URLs; configure an SSH deploy key for private repositories")
+	}
+	if u.Scheme == "ssh" && u.User != nil {
 		if _, hasPass := u.User.Password(); hasPass {
-			// Allowed (e.g. deploy token), but never echo it in audit messages.
-			_ = hasPass
+			return "", errors.New("SSH repository URLs must not contain a password; configure an SSH deploy key")
 		}
 	}
 	return repo, nil

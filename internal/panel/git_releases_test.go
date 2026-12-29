@@ -172,6 +172,12 @@ func TestValidateGitRepoRejectsEmbeddedCredentials(t *testing.T) {
 	if _, err := validateGitRepo("ssh://git:password@example.com/org/private.git"); err == nil {
 		t.Fatal("SSH repository URL with an embedded password should be rejected")
 	}
+	if _, err := validateGitRepo("https://github.com/org/private.git?access_token=secret"); err == nil {
+		t.Fatal("repository URL with a query string should be rejected")
+	}
+	if got := publicGitDeploy(store.GitDeploy{RepoURL: "https://github.com/org/private.git?access_token=secret"}).RepoURL; got != "https://github.com/org/private.git" {
+		t.Fatalf("legacy repository query credentials were not redacted: %q", got)
+	}
 	if got, err := validateGitRepo("git@github.com:org/private.git"); err != nil || got != "git@github.com:org/private.git" {
 		t.Fatalf("SSH deploy-key URL rejected: %q, %v", got, err)
 	}

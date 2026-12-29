@@ -392,7 +392,6 @@ func TestRateLimiterAndHelpers(t *testing.T) {
 	}
 }
 
-
 func TestClientIPIgnoresForwardedHeadersFromUntrustedPeer(t *testing.T) {
 	r := httptest.NewRequest(http.MethodGet, "/", nil)
 	r.RemoteAddr = "198.51.100.25:4321"

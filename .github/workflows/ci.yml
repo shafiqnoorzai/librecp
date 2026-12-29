@@ -18,7 +18,9 @@ jobs:
           go-version: "1.24.x"
           cache: true
       - name: Check formatting
-        run: test -z "$(gofmt -l cmd internal web)" || (gofmt -l cmd internal web; exit 1)
+        run: |
+          gofmt -d cmd internal web
+          test -z "$(gofmt -l cmd internal web)"
       - name: Vet
         run: go vet ./...
       - name: Test

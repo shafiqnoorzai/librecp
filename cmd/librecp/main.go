@@ -72,6 +72,10 @@ func runServe() {
 		srv.StartBackupScheduler(ctx)
 		srv.StartAlertMonitor(ctx)
 		srv.StartSiteHealthMonitor(ctx)
+		srv.StartMonitorLoop(ctx)
+		srv.StartLogCollector(ctx)
+		srv.StartOSUpdatesLoop(ctx)
+		srv.StartWorkflowLoop(ctx)
 	}
 	httpSrv := &http.Server{
 		Addr:              cfg.Addr,

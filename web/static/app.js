@@ -29,6 +29,10 @@ import * as providers from "./js/pages/providers.js";
 import * as activity from "./js/pages/activity.js";
 import * as settings from "./js/pages/settings.js";
 import * as about from "./js/pages/about.js";
+import * as monitors from "./js/pages/monitors.js";
+import * as status from "./js/pages/status.js";
+import * as updates from "./js/pages/updates.js";
+import * as workflows from "./js/pages/workflows.js";
 import { initCommandPalette } from "./js/command-palette.js";
 
 const routes = {
@@ -56,12 +60,17 @@ const routes = {
   activity: { title: "Activity", renderer: activity.render },
   settings: { title: "Settings", renderer: settings.render },
   about: { title: "About", renderer: about.render },
+  monitors: { title: "Monitors", renderer: monitors.render },
+  status: { title: "Status pages", renderer: status.render },
+  updates: { title: "Updates", renderer: updates.render },
+  workflows: { title: "Workflows", renderer: workflows.render },
 };
 
 const navGroups = [
   { label: "Overview", items: [["dashboard", "Overview", "dashboard"]] },
   { label: "Hosting", items: [["websites", "Websites", "globe"], ["certificates", "Certificates", "lock"], ["apps", "App store", "grid"], ["files", "Files", "folder"], ["domains", "Domains", "network"], ["dns", "DNS", "layers"], ["cloudflare", "Cloudflare", "globe"], ["email", "Email", "mail"], ["deliverability", "Deliverability", "send"]] },
   { label: "Infrastructure", items: [["docker", "Docker", "box"], ["databases", "Databases", "database"], ["backups", "Backups", "archive"], ["servers", "Servers", "server"], ["providers", "Cloud providers", "globe"]] },
+  { label: "Operations", items: [["monitors", "Monitors", "activity"], ["status", "Status pages", "globe"], ["workflows", "Workflows", "layers"], ["updates", "Updates", "arrowUp"]] },
   { label: "System", items: [["server", "Server", "server"], ["security", "Security", "shield"], ["logs", "Logs", "terminal"], ["cron", "Cron", "clock"], ["users", "Users", "user"], ["notifications", "Notifications", "bell"], ["activity", "Activity", "activity"], ["settings", "Settings", "sliders"], ["about", "About", "info"]] },
 ];
 
@@ -108,7 +117,7 @@ function authBrandHTML() {
   return `<section class="auth-brand">
     <div class="auth-orb"></div>
     <div class="auth-top">
-      <div class="brand">${brandMark(34)}<div class="brand-name">VPS<span>Deck</span></div>${state.version ? `<span class="brand-ver">v${esc(state.version)}</span>` : ""}</div>
+      <div class="brand">${brandMark(34)}<div class="brand-name">Libre<span>CP</span></div>${state.version ? `<span class="brand-ver">v${esc(state.version)}</span>` : ""}</div>
       <span class="auth-kicker">Debian &amp; Ubuntu</span>
     </div>
     <div class="auth-mid">
@@ -424,7 +433,7 @@ function sidebarHTML() {
   const quick = quickLinks.map(([key, label, ic]) => `<a class="side-quick-item" data-nav="${key}" href="${key === "site-files" ? "#/files?root=site" : "#/" + key}" title="${esc(label)}">${icon(ic)}<span>${esc(label)}</span></a>`).join("");
   return `<aside class="sidebar" id="sidebar" aria-label="Main navigation">
     <div class="sidebar-top">
-      <a class="brand" href="#/dashboard" aria-label="LibreCP dashboard">${brandMark(32)}<div class="brand-name">VPS<span>Deck</span></div>${state.version ? `<span class="brand-ver" title="LibreCP version">v${esc(state.version)}</span>` : ""}</a>
+      <a class="brand" href="#/dashboard" aria-label="LibreCP dashboard">${brandMark(32)}<div class="brand-name">Libre<span>CP</span></div>${state.version ? `<span class="brand-ver" title="LibreCP version">v${esc(state.version)}</span>` : ""}</a>
       <button type="button" class="sidebar-close" data-sidebar-close aria-label="Close sidebar" title="Close sidebar">${icon("x")}</button>
     </div>
     <a class="side-server" href="#/server" title="Server details">

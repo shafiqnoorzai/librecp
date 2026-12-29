@@ -305,6 +305,149 @@ func (s *Store) migrate() error {
 			consecutive_failures INTEGER NOT NULL DEFAULT 0,
 			last_ok_at INTEGER NOT NULL DEFAULT 0
 		)`,
+		// ---- Operations pack (monitors, status pages, log archive, OS updates, workflows) ----
+		`CREATE TABLE IF NOT EXISTS monitors (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			kind TEXT NOT NULL DEFAULT 'http',
+			target TEXT NOT NULL,
+			interval_sec INTEGER NOT NULL DEFAULT 60,
+			enabled INTEGER NOT NULL DEFAULT 1,
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS monitor_state (
+			monitor_id INTEGER PRIMARY KEY,
+			ok INTEGER NOT NULL DEFAULT 0,
+			status_code INTEGER NOT NULL DEFAULT 0,
+			latency_ms INTEGER NOT NULL DEFAULT 0,
+			error TEXT NOT NULL DEFAULT '',
+			checked_at INTEGER NOT NULL DEFAULT 0,
+			consecutive_failures INTEGER NOT NULL DEFAULT 0,
+			last_ok_at INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS monitor_checks (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			monitor_id INTEGER NOT NULL,
+			ok INTEGER NOT NULL,
+			status_code INTEGER NOT NULL DEFAULT 0,
+			latency_ms INTEGER NOT NULL DEFAULT 0,
+			error TEXT NOT NULL DEFAULT '',
+			checked_at INTEGER NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_monitor_checks_monitor ON monitor_checks(monitor_id, checked_at DESC)`,
+		`CREATE TABLE IF NOT EXISTS monitor_daily (
+			monitor_id INTEGER NOT NULL,
+			day TEXT NOT NULL,
+			checks INTEGER NOT NULL DEFAULT 0,
+			ok INTEGER NOT NULL DEFAULT 0,
+			avg_latency_ms INTEGER NOT NULL DEFAULT 0,
+			max_latency_ms INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (monitor_id, day)
+		)`,
+		`CREATE TABLE IF NOT EXISTS site_daily (
+			site_id INTEGER NOT NULL,
+			day TEXT NOT NULL,
+			checks INTEGER NOT NULL DEFAULT 0,
+			ok INTEGER NOT NULL DEFAULT 0,
+			PRIMARY KEY (site_id, day)
+		)`,
+		`CREATE TABLE IF NOT EXISTS incidents (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			title TEXT NOT NULL,
+			impact TEXT NOT NULL DEFAULT 'degraded',
+			status TEXT NOT NULL DEFAULT 'investigating',
+			message TEXT NOT NULL DEFAULT '',
+			page_id INTEGER NOT NULL DEFAULT 0,
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL,
+			resolved_at INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS incident_updates (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			incident_id INTEGER NOT NULL,
+			status TEXT NOT NULL DEFAULT '',
+			message TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS status_pages (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			slug TEXT NOT NULL UNIQUE,
+			title TEXT NOT NULL,
+			description TEXT NOT NULL DEFAULT '',
+			visibility TEXT NOT NULL DEFAULT 'public',
+			enabled INTEGER NOT NULL DEFAULT 1,
+			notice TEXT NOT NULL DEFAULT '',
+			notice_type TEXT NOT NULL DEFAULT 'notice',
+			show_uptime INTEGER NOT NULL DEFAULT 1,
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL
+		)`,
+		`CREATE TABLE IF NOT EXISTS status_page_items (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			page_id INTEGER NOT NULL,
+			kind TEXT NOT NULL,
+			ref_id INTEGER NOT NULL,
+			name TEXT NOT NULL DEFAULT '',
+			mode TEXT NOT NULL DEFAULT 'on',
+			position INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS log_entries (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			source TEXT NOT NULL,
+			level TEXT NOT NULL DEFAULT 'info',
+			message TEXT NOT NULL,
+			ts INTEGER NOT NULL
+		)`,
+		`CREATE INDEX IF NOT EXISTS idx_log_entries_ts ON log_entries(ts DESC)`,
+		`CREATE INDEX IF NOT EXISTS idx_log_entries_src ON log_entries(source, ts DESC)`,
+		`CREATE TABLE IF NOT EXISTS log_cursors (
+			source TEXT PRIMARY KEY,
+			last_ts INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS os_updates (
+			package TEXT PRIMARY KEY,
+			installed TEXT NOT NULL DEFAULT '',
+			candidate TEXT NOT NULL DEFAULT '',
+			security INTEGER NOT NULL DEFAULT 0,
+			checked_at INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS os_update_holds (
+			package TEXT PRIMARY KEY,
+			held_at INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS os_update_runs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			kind TEXT NOT NULL DEFAULT 'install',
+			packages TEXT NOT NULL DEFAULT '[]',
+			status TEXT NOT NULL DEFAULT 'running',
+			detail TEXT NOT NULL DEFAULT '',
+			started_at INTEGER NOT NULL,
+			finished_at INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS workflows (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			enabled INTEGER NOT NULL DEFAULT 0,
+			trigger_type TEXT NOT NULL DEFAULT 'manual',
+			trigger_config TEXT NOT NULL DEFAULT '{}',
+			steps TEXT NOT NULL DEFAULT '[]',
+			webhook_token TEXT NOT NULL DEFAULT '',
+			created_at INTEGER NOT NULL,
+			updated_at INTEGER NOT NULL,
+			last_run_at INTEGER NOT NULL DEFAULT 0
+		)`,
+		`CREATE TABLE IF NOT EXISTS workflow_runs (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			workflow_id INTEGER NOT NULL,
+			workflow_name TEXT NOT NULL DEFAULT '',
+			trigger TEXT NOT NULL DEFAULT 'manual',
+			status TEXT NOT NULL DEFAULT 'running',
+			detail TEXT NOT NULL DEFAULT '',
+			log TEXT NOT NULL DEFAULT '',
+			started_at INTEGER NOT NULL,
+			finished_at INTEGER NOT NULL DEFAULT 0
+		)`,
 	}
 	for _, stmt := range schema {
 		if _, err := s.db.Exec(stmt); err != nil {

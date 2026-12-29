@@ -68,6 +68,10 @@ type Server struct {
 	clock       func() time.Time
 	cronFile    string
 
+	opsMu       sync.Mutex
+	osUpdateBus atomic.Bool
+	workflowBus atomic.Bool
+
 	certRenewTimeout  time.Duration
 	certRenewInterval time.Duration
 
@@ -331,6 +335,56 @@ func (s *Server) routes() {
 	m.Handle("POST /api/security/ssh-keys", s.auth(http.HandlerFunc(s.handleAddSSHKey)))
 	m.Handle("DELETE /api/security/ssh-keys/{id}", s.auth(http.HandlerFunc(s.handleDeleteSSHKey)))
 	m.Handle("GET /api/logs", s.auth(http.HandlerFunc(s.handleLogs)))
+
+	// ---- Operations pack: monitors, incidents, status pages ----
+	m.Handle("GET /api/monitors", s.auth(http.HandlerFunc(s.handleListMonitors)))
+	m.Handle("POST /api/monitors", s.auth(http.HandlerFunc(s.handleCreateMonitor)))
+	m.Handle("GET /api/monitors/{id}", s.auth(http.HandlerFunc(s.handleGetMonitor)))
+	m.Handle("PUT /api/monitors/{id}", s.auth(http.HandlerFunc(s.handleUpdateMonitor)))
+	m.Handle("DELETE /api/monitors/{id}", s.auth(http.HandlerFunc(s.handleDeleteMonitor)))
+	m.Handle("POST /api/monitors/{id}/check", s.auth(http.HandlerFunc(s.handleCheckMonitorNow)))
+	m.Handle("GET /api/incidents", s.auth(http.HandlerFunc(s.handleListIncidents)))
+	m.Handle("POST /api/incidents", s.auth(http.HandlerFunc(s.handleCreateIncident)))
+	m.Handle("PUT /api/incidents/{id}", s.auth(http.HandlerFunc(s.handleUpdateIncident)))
+	m.Handle("DELETE /api/incidents/{id}", s.auth(http.HandlerFunc(s.handleDeleteIncident)))
+	m.Handle("GET /api/status-pages", s.auth(http.HandlerFunc(s.handleListStatusPages)))
+	m.Handle("POST /api/status-pages", s.auth(http.HandlerFunc(s.handleCreateStatusPage)))
+	m.Handle("PUT /api/status-pages/{id}", s.auth(http.HandlerFunc(s.handleUpdateStatusPage)))
+	m.Handle("DELETE /api/status-pages/{id}", s.auth(http.HandlerFunc(s.handleDeleteStatusPage)))
+	m.Handle("PUT /api/status-pages/{id}/items", s.auth(http.HandlerFunc(s.handleSetStatusPageItems)))
+	// Public status pages (no session required for public pages).
+	m.HandleFunc("GET /status/{slug}", s.handlePublicStatus)
+	m.HandleFunc("GET /status/{slug}/badge.svg", s.handlePublicStatusBadge)
+
+	// ---- Operations pack: log archive ----
+	m.Handle("GET /api/log-archive", s.auth(http.HandlerFunc(s.handleLogArchive)))
+	m.Handle("POST /api/log-archive/collect", s.auth(http.HandlerFunc(s.handleLogArchiveCollect)))
+	m.Handle("POST /api/log-archive/delete", s.auth(http.HandlerFunc(s.handleLogArchiveDelete)))
+	m.Handle("GET /api/log-archive/settings", s.auth(http.HandlerFunc(s.handleLogArchiveSettings)))
+	m.Handle("PUT /api/log-archive/settings", s.auth(http.HandlerFunc(s.handleLogArchiveSettings)))
+
+	// ---- Operations pack: OS updates ----
+	m.Handle("GET /api/os-updates", s.auth(http.HandlerFunc(s.handleGetOSUpdates)))
+	m.Handle("POST /api/os-updates/check", s.auth(http.HandlerFunc(s.handleCheckOSUpdates)))
+	m.Handle("POST /api/os-updates/install", s.auth(http.HandlerFunc(s.handleInstallOSUpdates)))
+	m.Handle("POST /api/os-updates/hold", s.auth(http.HandlerFunc(s.handleHoldOSUpdates)))
+	m.Handle("GET /api/os-updates/settings", s.auth(http.HandlerFunc(s.handleOSUpdateSettings)))
+	m.Handle("PUT /api/os-updates/settings", s.auth(http.HandlerFunc(s.handleOSUpdateSettings)))
+
+	// ---- Operations pack: workflows ----
+	m.Handle("GET /api/workflows", s.auth(http.HandlerFunc(s.handleListWorkflows)))
+	m.Handle("POST /api/workflows", s.auth(http.HandlerFunc(s.handleCreateWorkflow)))
+	m.Handle("PUT /api/workflows/{id}", s.auth(http.HandlerFunc(s.handleUpdateWorkflow)))
+	m.Handle("DELETE /api/workflows/{id}", s.auth(http.HandlerFunc(s.handleDeleteWorkflow)))
+	m.Handle("POST /api/workflows/{id}/run", s.auth(http.HandlerFunc(s.handleRunWorkflow)))
+	m.Handle("GET /api/workflows/{id}/runs", s.auth(http.HandlerFunc(s.handleListWorkflowRuns)))
+	m.Handle("GET /api/workflow-runs/{id}", s.auth(http.HandlerFunc(s.handleGetWorkflowRun)))
+	m.HandleFunc("POST /api/workflow-hooks/{token}", s.handleWorkflowWebhook)
+
+	// ---- Operations pack: backup retention + destinations ----
+	m.Handle("GET /api/backups/retention", s.auth(http.HandlerFunc(s.handleGetBackupRetention)))
+	m.Handle("PUT /api/backups/retention", s.auth(http.HandlerFunc(s.handleUpdateBackupRetention)))
+	m.Handle("GET /api/backups/destinations", s.auth(http.HandlerFunc(s.handleBackupDestinations)))
 
 	m.HandleFunc("/", s.handleStatic)
 }

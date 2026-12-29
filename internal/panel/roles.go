@@ -66,6 +66,8 @@ func scopeArea(path string) string {
 		return "backups"
 	case strings.HasPrefix(path, "/api/cloud-providers"), strings.HasPrefix(path, "/api/cloudflare"), strings.HasPrefix(path, "/api/remote-servers"):
 		return "cloud"
+	case strings.HasPrefix(path, "/api/monitors"), strings.HasPrefix(path, "/api/incidents"), strings.HasPrefix(path, "/api/status-pages"), strings.HasPrefix(path, "/api/log-archive"), strings.HasPrefix(path, "/api/os-updates"), strings.HasPrefix(path, "/api/workflows"):
+		return "ops"
 	}
 	return ""
 }

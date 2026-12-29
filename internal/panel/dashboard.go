@@ -52,6 +52,26 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 	}
 	counts.ContainersTotal, counts.ContainersRunning = s.docker.ContainerCounts(ctx)
 
+	// Operations pack summary: monitor health and waiting OS updates.
+	monitors, _ := s.store.ListMonitors()
+	monDown := 0
+	for _, mon := range monitors {
+		if mon.Enabled && mon.State.CheckedAt > 0 && !mon.State.OK {
+			monDown++
+		}
+	}
+	osUpdates, _ := s.store.ListOSUpdates()
+	osSecurity := 0
+	for _, u := range osUpdates {
+		if u.Security {
+			osSecurity++
+		}
+	}
+	ops := map[string]any{
+		"monitors": len(monitors), "monitors_down": monDown,
+		"updates_waiting": len(osUpdates), "updates_security": osSecurity,
+	}
+
 	writeJSON(w, http.StatusOK, map[string]any{
 		"host":            host,
 		"metrics":         sample,
@@ -59,6 +79,7 @@ func (s *Server) handleDashboard(w http.ResponseWriter, r *http.Request) {
 		"history":         s.metrics.History(),
 		"services":        system.Services(ctx, s.runner),
 		"counts":          counts,
+		"ops":             ops,
 		"recent_activity": activity,
 		"integrations":    s.integrationStatuses(ctx),
 		"server_time":     time.Now().Unix(),

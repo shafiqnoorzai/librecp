@@ -178,7 +178,7 @@ type createTokenRequest struct {
 	Scopes      []string `json:"scopes"`
 }
 
-var validTokenScopes = map[string]bool{"read": true, "sites": true, "backups": true, "cloud": true}
+var validTokenScopes = map[string]bool{"read": true, "sites": true, "backups": true, "cloud": true, "ops": true}
 
 func normalizeTokenScopes(raw []string) ([]string, error) {
 	out := []string{}
@@ -189,7 +189,7 @@ func normalizeTokenScopes(raw []string) ([]string, error) {
 			continue
 		}
 		if !validTokenScopes[s] {
-			return nil, fmt.Errorf("unknown token scope %q (valid: read, sites, backups, cloud)", s)
+			return nil, fmt.Errorf("unknown token scope %q (valid: read, sites, backups, cloud, ops)", s)
 		}
 		seen[s] = true
 		out = append(out, s)

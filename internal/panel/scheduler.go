@@ -315,6 +315,10 @@ func (s *Server) runBackupSet(ctx context.Context, sched store.BackupSchedule, t
 			}
 		}
 	}
+	// Retention by count: keep the newest N backups of each kind (when set).
+	if keep := s.backupKeepCount(); keep > 0 {
+		res.Pruned += s.pruneBackupsByCount(keep)
+	}
 
 	// Off-site upload of the backups created in this run (when configured).
 	if cfg, _ := s.remoteBackupConfig(); cfg.Type != "" && len(res.Backups) > 0 {
@@ -354,6 +358,10 @@ func (s *Server) runBackupSet(ctx context.Context, sched store.BackupSchedule, t
 	}
 	if res.Failed > 0 {
 		s.notifyBackupFailure(trigger, res)
+		s.fireWorkflows(context.Background(), "backup_failed", map[string]string{
+			"trigger": "backup_failed", "status": status, "detail": detail,
+			"error": strings.Join(res.Errors, "; "),
+		})
 	}
 	return res, nil
 }

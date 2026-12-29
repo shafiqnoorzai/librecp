@@ -51,6 +51,7 @@ type NotificationConfig struct {
 	EventPanelEvents  bool    `json:"event_panel_events"`
 	EventCertExpiring bool    `json:"event_cert_expiring"`
 	EventSiteDown     bool    `json:"event_site_down"`
+	EventMonitorDown  bool    `json:"event_monitor_down"`
 	DiskThreshold     float64 `json:"disk_threshold"`
 	MemoryThreshold   float64 `json:"memory_threshold"`
 	CertExpiryDays    int     `json:"cert_expiry_days"`
@@ -60,7 +61,7 @@ func defaultNotificationConfig() NotificationConfig {
 	return NotificationConfig{
 		Enabled: false, SMTPPort: 587, SMTPSecurity: "starttls",
 		EventServiceDown: true, EventDiskHigh: true, EventMemoryHigh: true, EventBackupFail: true, EventAdminLogin: true,
-		EventCertExpiring: true, EventSiteDown: true,
+		EventCertExpiring: true, EventSiteDown: true, EventMonitorDown: true,
 		DiskThreshold: 85, MemoryThreshold: 85, CertExpiryDays: 14,
 	}
 }
@@ -390,6 +391,8 @@ func eventEnabled(cfg NotificationConfig, event string) bool {
 		return cfg.EventCertExpiring
 	case "site.down":
 		return cfg.EventSiteDown
+	case "monitor.down":
+		return cfg.EventMonitorDown
 	}
 	return false
 }

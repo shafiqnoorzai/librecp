@@ -142,35 +142,42 @@ func (s *Server) runSiteHealthChecks(ctx context.Context) []store.SiteHealth {
 			h.ConsecutiveFailures = prev.ConsecutiveFailures + 1
 		}
 		_ = s.store.SaveSiteHealth(h)
+		_ = s.store.AddSiteDaily(site.ID, h.OK, now)
 		out = append(out, h)
-		if !alertsOn {
-			continue
-		}
 		key := "site:" + strings.ToLower(site.Domain)
 		st, _ := s.store.AlertState(key)
 		if !h.OK && h.ConsecutiveFailures >= 2 {
 			if st.Active && now-st.LastSentAt < int64(siteAlertCooldown/time.Second) {
 				continue
 			}
-			subject := "Website down: " + site.Domain
-			body := fmt.Sprintf("HTTP health check for %s failed %d times in a row.\n\nURL: %s\nError: %s\nLast success: %s\nHost: %s",
-				site.Domain, h.ConsecutiveFailures, h.URL, h.Error, lastOKText(h.LastOKAt), hostnameForAlert()) + notificationTrailer()
-			s.dispatchNotification(cfg, "site.down", subject, body)
+			if alertsOn {
+				subject := "Website down: " + site.Domain
+				body := fmt.Sprintf("HTTP health check for %s failed %d times in a row.\n\nURL: %s\nError: %s\nLast success: %s\nHost: %s",
+					site.Domain, h.ConsecutiveFailures, h.URL, h.Error, lastOKText(h.LastOKAt), hostnameForAlert()) + notificationTrailer()
+				s.dispatchNotification(cfg, "site.down", subject, body)
+			}
+			wasActive := st.Active
 			st.Active = true
 			st.LastSentAt = now
 			st.Detail = h.Error
 			st.UpdatedAt = now
 			_ = s.store.SaveAlertState(st)
+			if !wasActive {
+				s.fireWorkflows(ctx, "site_down", map[string]string{"site": site.Domain, "url": h.URL, "error": h.Error})
+			}
 		} else if h.OK && st.Active {
-			subject := "Website recovered: " + site.Domain
-			body := fmt.Sprintf("HTTP health check for %s is passing again (HTTP %d in %d ms).\n\nURL: %s\nHost: %s",
-				site.Domain, h.StatusCode, h.LatencyMS, h.URL, hostnameForAlert()) + notificationTrailer()
-			s.dispatchNotification(cfg, "site.down", subject, body)
+			if alertsOn {
+				subject := "Website recovered: " + site.Domain
+				body := fmt.Sprintf("HTTP health check for %s is passing again (HTTP %d in %d ms).\n\nURL: %s\nHost: %s",
+					site.Domain, h.StatusCode, h.LatencyMS, h.URL, hostnameForAlert()) + notificationTrailer()
+				s.dispatchNotification(cfg, "site.down", subject, body)
+			}
 			st.Active = false
 			st.LastSentAt = now
 			st.Detail = fmt.Sprintf("HTTP %d", h.StatusCode)
 			st.UpdatedAt = now
 			_ = s.store.SaveAlertState(st)
+			s.fireWorkflows(ctx, "site_up", map[string]string{"site": site.Domain, "url": h.URL})
 		}
 	}
 	return out

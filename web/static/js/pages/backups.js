@@ -8,6 +8,25 @@ let schedule = null;
 let offsite = null;
 let viewEl = null;
 let openedNew = false;
+let retention = { keep_count: 0 };
+let destinations = { items: [] };
+
+function retentionHTML() {
+  const k = Number(retention?.keep_count || 0);
+  const dests = (destinations?.items || []).map((d) => `<span class="badge badge-gray" title="${esc(d.detail || "")}">${esc(d.name || d.kind)}${d.kind === "local" ? ` · ${esc(String(d.backups || 0))} backups` : ""}</span>`).join(" ") || `<span class="muted">This server</span>`;
+  return `<section class="panel" id="backup-retention-panel">
+    <div class="panel-head">
+      <div class="panel-title-row"><div class="panel-title">Retention &amp; destinations</div><div class="panel-sub">Keep the newest N backups of each kind (0 = unlimited, days-based retention still applies).</div></div>
+    </div>
+    <div class="panel-body">
+      <div class="row wrap" style="gap:10px;align-items:flex-end">
+        <div class="field" style="margin:0"><label for="backup-keep-count">Keep last (per kind)</label><input class="input" id="backup-keep-count" type="number" min="0" max="365" value="${esc(String(k))}" style="width:110px"></div>
+        <button type="button" class="btn btn-primary" data-save-retention>${icon("save")}Save retention</button>
+        <div class="muted" style="margin-left:auto">Destinations: ${dests}</div>
+      </div>
+    </div>
+  </section>`;
+}
 
 const KIND_META = {
   panel: { label: "Panel state", tile: "tile-panel", icon: "archive" },
@@ -241,14 +260,18 @@ function paint() {
   viewEl.querySelector("#backup-stats").innerHTML = statsHTML();
   viewEl.querySelector("#backup-schedule-area").innerHTML = scheduleHTML();
   viewEl.querySelector("#backup-offsite-area").innerHTML = offsiteHTML();
+  const ret = viewEl.querySelector("#backup-retention-area");
+  if (ret) ret.innerHTML = retentionHTML();
   viewEl.querySelector("#backups-area").innerHTML = tableHTML();
 }
 
 async function reload() {
-  const [d, s, o] = await Promise.all([api("/backups"), api("/backups/schedule"), api("/backups/offsite")]);
+  const [d, s, o, r, dest] = await Promise.all([api("/backups"), api("/backups/schedule"), api("/backups/offsite"), api("/backups/retention").catch(() => retention), api("/backups/destinations").catch(() => destinations)]);
   data = d;
   schedule = s;
   offsite = o;
+  if (r) retention = r;
+  if (dest) destinations = dest;
   paint();
 }
 
@@ -540,6 +563,8 @@ export async function render(view, query) {
   data = d;
   schedule = s;
   offsite = o;
+  retention = await api("/backups/retention").catch(() => retention);
+  destinations = await api("/backups/destinations").catch(() => destinations);
   view.innerHTML = `
     <div class="page-head">
       <div><h1>Backups</h1><p class="page-sub">Local archives of panel state, website files and database dumps. Schedule automatic backups and download copies off the server.</p></div>
@@ -548,6 +573,7 @@ export async function render(view, query) {
     <div class="count-strip three" id="backup-stats">${statsHTML()}</div>
     <div class="section" id="backup-schedule-area">${scheduleHTML()}</div>
     <div class="section" id="backup-offsite-area">${offsiteHTML()}</div>
+    <div class="section" id="backup-retention-area">${retentionHTML()}</div>
     <div class="section" id="backups-area">${tableHTML()}</div>
     <div class="notice dns-info">${icon("info")}<div><strong>Website and database backups can be restored from the list above.</strong> A safety backup is created first. Panel snapshots are restored manually by stopping LibreCP and replacing <code>librecp.db</code>. Backups are stored in <code>${esc(data.directory || "")}</code>.</div></div>`;
   view.addEventListener("click", async (e) => {
@@ -560,6 +586,17 @@ export async function render(view, query) {
     if (btn.matches("[data-test-offsite]")) { await testOffsite(btn); return; }
     if (btn.matches("[data-sync-offsite]")) { await syncOffsite(btn); return; }
     if (btn.matches("[data-browse-offsite]")) { openOffsiteBrowser(); return; }
+    if (btn.matches("[data-save-retention]")) {
+      const n = Number(view.querySelector("#backup-keep-count")?.value) || 0;
+      if (!Number.isInteger(n) || n < 0 || n > 365) { toast("Enter a number between 0 and 365.", "warn"); return; }
+      setBusy(btn, true, "Saving…");
+      try {
+        const res = await api("/backups/retention", { method: "PUT", body: { keep_count: n } });
+        toast(res.pruned ? `Retention saved — ${res.pruned} old backup(s) removed.` : "Retention saved.");
+        await reload();
+      } catch (err) { toast(err.message, "error"); } finally { setBusy(btn, false); }
+      return;
+    }
     const find = (id) => (data.items || []).find((b) => String(b.id) === String(id));
     if (btn.matches("[data-download-backup]")) { const b = find(btn.dataset.downloadBackup); if (b) await downloadBackup(b, btn); return; }
     if (btn.matches("[data-restore-backup]")) { const b = find(btn.dataset.restoreBackup); if (b) await restoreBackup(b, btn); return; }

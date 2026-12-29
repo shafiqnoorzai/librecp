@@ -127,6 +127,16 @@ More screenshots: [server](docs/screenshots/server.png), [SQL console](docs/scre
 - Audit log of sign-ins and changes with search, IP, status and timestamps.
 - First-run admin setup, bcrypt hashes, HTTP-only sessions, CSRF protection, login rate limiting, CSP and security headers, profile/password management and light/dark themes.
 
+### Operations (0.47.0)
+- **Monitors:** HTTP and TCP uptime checks every 30–3600 seconds with live state, latency, 90-day daily uptime bars, raw check history (7 days), two-failure alert threshold through Notifications (`monitor.down` / recovery), pause via enabled toggle, check-now, and workflow triggers `monitor_down` / `monitor_up`.
+- **Incidents:** post degraded/partial/major incidents with an investigating → identified → monitoring → resolved timeline and updates; they show on status pages while open and for 14 days after resolving.
+- **Status pages:** public (or signed-in only) pages at `/status/<slug>` with 90-day uptime bars, overall state, open incidents, notice banner, per-item names and "always on" / "only when problems" modes; JSON at `/status/<slug>.json` and a badge at `/status/<slug>/badge.svg`.
+- **Log archive:** journal and Docker logs collected every 30 seconds into SQLite (30-day retention), searchable by text, level (info/warn/error auto-detected), source and time range; secrets/tokens/passwords are redacted before storing; optional IP masking (partial or hashed); delete matching lines; collect-now and enable/disable settings.
+- **OS updates:** `apt` check (daily and on demand) listing upgradable packages with installed/candidate versions and security flag; install selected, all, or security-only with confirmation and background execution + history; per-package hold/let-go via `apt-mark`; **protected services** block one-click installs that may restart them (override with force).
+- **Workflows:** triggered automations with `manual`, `schedule` (hourly/daily/weekly UTC), `webhook` (`POST /api/workflow-hooks/<token>` with JSON fields as placeholders), `monitor_down`, `monitor_up`, `site_down`, `site_up` and `backup_failed` triggers. Steps: `http_request`, `send_alert`, `service_action` (start/stop/restart systemd units or Docker containers), `run_backup`, `wait`, and `if` branches with `{{placeholders}}`. Every run is recorded with a step-by-step log; failed runs notify.
+- **Backup retention & destinations:** keep-the-newest-N per backup kind (0 = unlimited), applied after each run and immediately when changed; destinations view (this server + configured off-site WebDAV/S3).
+- New API token scope `ops` covering monitors, incidents, status pages, log archive, OS updates and workflows.
+
 ## Install on Debian or Ubuntu
 
 **Supported:** Debian 12 (bookworm), Debian 13 (trixie), Ubuntu 22.04 LTS, 24.04 LTS and 26.04 LTS on `amd64` or `arm64`.
@@ -356,6 +366,18 @@ LibreCP 0.45.0 was built and verified on Debian 13:
 - `scripts/install.sh` passed `bash -n` and its download/checksum URLs match the published release assets; it has not been executed end-to-end on a clean VPS from this environment. Run it on a fresh Debian/Ubuntu VPS (or a snapshot) first and report anything it misses.
 
 ## Changelog
+
+### 0.47.0
+
+- **Operations pack** (from the ServerOS feature review, single-server edition):
+  - **Monitors** — HTTP/TCP checks, uptime rollups, alerts, incidents (`/api/monitors`, `/api/incidents`).
+  - **Status pages** — public `/status/<slug>` HTML, `.json` and `badge.svg`, with incidents and 90-day bars.
+  - **Log archive** — journal + Docker collector with level detection, secret redaction, IP masking and searchable 30-day storage (`/api/log-archive`).
+  - **OS updates** — apt package checks, install runs with confirmation, holds and protected services (`/api/os-updates`).
+  - **Workflows** — triggers (manual, schedule, webhook, monitor/site/backup events), steps (HTTP, alert, service action, backup, wait, if), runs with logs (`/api/workflows`).
+  - **Backup retention** — keep-last-N per kind and a destinations view (`/api/backups/retention`, `/api/backups/destinations`).
+  - New `ops` API token scope, dashboard counts, and the `Libre<span>CP</span>` brand fix in the auth/sidebar markup.
+- Background loops added in `main.go`: monitor checks (10 s), log collector (30 s), OS update check (startup + 6 h), workflow scheduler (30 s).
 
 ### 0.46.1
 

@@ -58,7 +58,9 @@ function countStrip(d) {
     <div class="count-item"><div class="count-icon coral">${icon("network")}</div><div><div class="count-val">${c.domains}</div><div class="count-label">Domains · ${c.dns_records} DNS records</div></div></div>
     <div class="count-item"><div class="count-icon blue">${icon("box")}</div><div><div class="count-val">${c.containers_running}<small> / ${c.containers_total}</small></div><div class="count-label">Containers running</div></div></div>
     <div class="count-item"><div class="count-icon violet">${icon("mail")}</div><div><div class="count-val">${c.mailboxes}</div><div class="count-label">Mailboxes</div></div></div>
-    <div class="count-item"><div class="count-icon amber">${icon("archive")}</div><div><div class="count-val">${c.backups}</div><div class="count-label">Backups</div></div></div>`;
+    <div class="count-item"><div class="count-icon amber">${icon("archive")}</div><div><div class="count-val">${c.backups}</div><div class="count-label">Backups</div></div></div>
+    ${d.ops ? `<div class="count-item"><div class="count-icon ${d.ops.monitors_down ? "coral" : "teal"}">${icon("activity")}</div><div><div class="count-val">${d.ops.monitors}${d.ops.monitors_down ? `<small> · ${d.ops.monitors_down} down</small>` : ""}</div><div class="count-label">Monitors${d.ops.monitors_down ? " — needs attention" : ""}</div></div></div>
+    <div class="count-item"><div class="count-icon ${d.ops.updates_security ? "coral" : "blue"}">${icon("arrowUp")}</div><div><div class="count-val">${d.ops.updates_waiting}${d.ops.updates_security ? `<small> · ${d.ops.updates_security} security</small>` : ""}</div><div class="count-label">System updates waiting</div></div></div>` : ""}`;
 }
 
 function usageBody(d) {

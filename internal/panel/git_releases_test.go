@@ -146,18 +146,22 @@ func TestGitDeployAPIHidesRepositoryCredentials(t *testing.T) {
 		t.Fatal(err)
 	}
 	id := strconv.FormatInt(site.ID, 10)
-	const repo = "https://deploy-user:deploy-token@example.com/org/private.git"
-	updated := c.expect("PUT", "/api/sites/"+id+"/git", map[string]any{"repo_url": repo, "branch": "main"}, 200)
-	if got := m(updated["deploy"])["repo_url"]; got != "https://example.com/org/private.git" {
-		t.Fatalf("update response exposed or mangled repository credentials: %v", got)
+	const legacyRepo = "https://deploy-user:deploy-token@example.com/org/private.git"
+	if err := srv.store.SaveGitDeploy(store.GitDeploy{SiteID: site.ID, RepoURL: legacyRepo, Branch: "main"}); err != nil {
+		t.Fatal(err)
 	}
 	loaded := c.expect("GET", "/api/sites/"+id+"/git", nil, 200)
 	if got := m(loaded["deploy"])["repo_url"]; got != "https://example.com/org/private.git" {
-		t.Fatalf("get response exposed or mangled repository credentials: %v", got)
+		t.Fatalf("get response exposed or mangled legacy repository credentials: %v", got)
 	}
 	internal, err := srv.store.GetGitDeploy(site.ID)
-	if err != nil || internal.RepoURL != repo {
-		t.Fatalf("stored repository URL unavailable to deployer: %q, %v", internal.RepoURL, err)
+	if err != nil || internal.RepoURL != legacyRepo {
+		t.Fatalf("legacy repository URL was not preserved internally: %q, %v", internal.RepoURL, err)
+	}
+	c.expect("PUT", "/api/sites/"+id+"/git", map[string]any{"repo_url": legacyRepo, "branch": "main"}, 400)
+	updated := c.expect("PUT", "/api/sites/"+id+"/git", map[string]any{"repo_url": "https://github.com/example/private.git", "branch": "main"}, 200)
+	if got := m(updated["deploy"])["repo_url"]; got != "https://github.com/example/private.git" {
+		t.Fatalf("safe repository URL response wrong: %v", got)
 	}
 }
 

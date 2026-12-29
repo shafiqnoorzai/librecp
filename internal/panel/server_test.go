@@ -500,7 +500,7 @@ func TestViewerCannotReadWebsiteFilesOrBackups(t *testing.T) {
 			t.Errorf("viewer should not access sensitive read endpoint %s", path)
 		}
 	}
-	for _, path := range []string{"/api/dashboard", "/api/sites", "/api/activity", "/api/docker"} {
+	for _, path := range []string{"/api/dashboard", "/api/sites", "/api/activity", "/api/docker", "/api/files/roots"} {
 		r := httptest.NewRequest(http.MethodGet, path, nil)
 		if allowed, _ := s.roleAllowed(r, "viewer"); !allowed {
 			t.Errorf("viewer should retain read access to %s", path)

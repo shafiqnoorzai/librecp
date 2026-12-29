@@ -154,7 +154,6 @@ func TestTOTPSecretsEncryptedAtRestAndLegacyMigrated(t *testing.T) {
 	}
 }
 
-
 func TestGitDeployURLsEncryptedAtRestAndMigrated(t *testing.T) {
 	dir := t.TempDir()
 	s, err := Open(dir)

@@ -391,3 +391,43 @@ func TestRateLimiterAndHelpers(t *testing.T) {
 		t.Error("clientIP returned empty")
 	}
 }
+
+
+func TestClientIPIgnoresForwardedHeadersFromUntrustedPeer(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "198.51.100.25:4321"
+	r.Header.Set("X-Forwarded-For", "203.0.113.77")
+	r.Header.Set("X-Real-IP", "203.0.113.88")
+	if got := clientIP(r); got != "198.51.100.25" {
+		t.Fatalf("clientIP() = %q, want immediate peer IP", got)
+	}
+}
+
+func TestClientIPUsesRightmostValidAddressFromLocalProxy(t *testing.T) {
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "127.0.0.1:8080"
+	r.Header.Set("X-Forwarded-For", "192.0.2.123, 198.51.100.44")
+	if got := clientIP(r); got != "198.51.100.44" {
+		t.Fatalf("clientIP() = %q, want right-most forwarded address", got)
+	}
+}
+
+func TestIsHTTPSIgnoresForwardedProtoFromUntrustedPeer(t *testing.T) {
+	s := &Server{}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "198.51.100.25:4321"
+	r.Header.Set("X-Forwarded-Proto", "https")
+	if s.isHTTPS(r) {
+		t.Fatal("isHTTPS() trusted X-Forwarded-Proto from an untrusted peer")
+	}
+}
+
+func TestIsHTTPSAcceptsForwardedProtoFromLocalProxy(t *testing.T) {
+	s := &Server{}
+	r := httptest.NewRequest(http.MethodGet, "/", nil)
+	r.RemoteAddr = "127.0.0.1:8080"
+	r.Header.Set("X-Forwarded-Proto", "https")
+	if !s.isHTTPS(r) {
+		t.Fatal("isHTTPS() did not trust HTTPS forwarded by local proxy")
+	}
+}

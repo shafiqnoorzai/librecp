@@ -130,6 +130,9 @@ func (s *Server) roleAllowed(r *http.Request, role string) (bool, string) {
 	case "admin":
 		return true, ""
 	case "viewer":
+		if safe && (strings.HasPrefix(path, "/api/files") || strings.HasPrefix(path, "/api/backups")) {
+			return false, "Viewer accounts cannot access website files or backups."
+		}
 		if safe || selfServicePath(path) {
 			return true, ""
 		}

@@ -97,6 +97,19 @@ func tokenScopeAllowed(r *http.Request, scopes []string) (bool, string) {
 	return false, "This API token's permissions do not allow " + method + " " + path + ". Create a token with the required scope (read, sites, backups or cloud)."
 }
 
+func viewerRestrictedReadPath(path string) bool {
+	switch {
+	case strings.HasPrefix(path, "/api/files"),
+		strings.HasPrefix(path, "/api/backups"),
+		strings.HasPrefix(path, "/api/cron"),
+		strings.HasPrefix(path, "/api/logs"),
+		strings.HasPrefix(path, "/api/docker/"):
+		return true
+	default:
+		return false
+	}
+}
+
 func selfServicePath(path string) bool {
 	switch {
 	case path == "/api/auth/logout", path == "/api/auth/password", path == "/api/auth/profile":
@@ -130,8 +143,8 @@ func (s *Server) roleAllowed(r *http.Request, role string) (bool, string) {
 	case "admin":
 		return true, ""
 	case "viewer":
-		if safe && (strings.HasPrefix(path, "/api/files") || strings.HasPrefix(path, "/api/backups")) {
-			return false, "Viewer accounts cannot access website files or backups."
+		if safe && viewerRestrictedReadPath(path) {
+			return false, "Viewer accounts cannot access sensitive files, backups, logs, cron jobs or Docker details."
 		}
 		if safe || selfServicePath(path) {
 			return true, ""

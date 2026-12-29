@@ -99,7 +99,7 @@ func tokenScopeAllowed(r *http.Request, scopes []string) (bool, string) {
 
 func viewerRestrictedReadPath(path string) bool {
 	switch {
-	case strings.HasPrefix(path, "/api/files"),
+	case strings.HasPrefix(path, "/api/files") && path != "/api/files/roots",
 		strings.HasPrefix(path, "/api/backups"),
 		strings.HasPrefix(path, "/api/cron"),
 		strings.HasPrefix(path, "/api/logs"),

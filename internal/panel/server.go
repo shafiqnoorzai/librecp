@@ -561,33 +561,64 @@ func (s *Server) audit(r *http.Request, action, target, status, detail string) {
 
 // ---------- rate limiter ----------
 
+const maxRateLimitKeys = 10000
+
 type rateLimiter struct {
-	mu     sync.Mutex
-	hits   map[string][]time.Time
-	max    int
-	window time.Duration
+	mu        sync.Mutex
+	hits      map[string][]time.Time
+	max       int
+	window    time.Duration
+	maxKeys   int
+	lastSweep time.Time
 }
 
 func newRateLimiter(max int, window time.Duration) *rateLimiter {
-	return &rateLimiter{hits: map[string][]time.Time{}, max: max, window: window}
+	return &rateLimiter{hits: map[string][]time.Time{}, max: max, window: window, maxKeys: maxRateLimitKeys}
 }
 
 func (l *rateLimiter) allow(key string) bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
-	cutoff := time.Now().Add(-l.window)
+	now := time.Now()
+	cutoff := now.Add(-l.window)
+
+	// Login requests can arrive with many distinct source IPs. Bound the map
+	// so spoofed/distributed traffic cannot grow it without limit. Sweep stale
+	// keys at most once per minute when the cap is reached.
+	if _, exists := l.hits[key]; !exists && len(l.hits) >= l.maxKeys {
+		if l.lastSweep.IsZero() || now.Sub(l.lastSweep) >= time.Minute {
+			for k, entries := range l.hits {
+				kept := entries[:0]
+				for _, at := range entries {
+					if at.After(cutoff) {
+						kept = append(kept, at)
+					}
+				}
+				if len(kept) == 0 {
+					delete(l.hits, k)
+				} else {
+					l.hits[k] = kept
+				}
+			}
+			l.lastSweep = now
+		}
+		if len(l.hits) >= l.maxKeys {
+			return false
+		}
+	}
+
 	old := l.hits[key]
 	kept := old[:0]
-	for _, t := range old {
-		if t.After(cutoff) {
-			kept = append(kept, t)
+	for _, at := range old {
+		if at.After(cutoff) {
+			kept = append(kept, at)
 		}
 	}
 	if len(kept) >= l.max {
 		l.hits[key] = kept
 		return false
 	}
-	l.hits[key] = append(kept, time.Now())
+	l.hits[key] = append(kept, now)
 	return true
 }
 

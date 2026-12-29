@@ -165,3 +165,16 @@ func TestCaddyReloadFailureRollsBack(t *testing.T) {
 		t.Errorf("snippet was not restored after reload failure")
 	}
 }
+
+func TestRenderSiteHidesSensitiveDotfiles(t *testing.T) {
+	c, _ := newTestCaddy(t, true, &fakeRunner{})
+	for _, siteType := range []string{"static", "php"} {
+		got := c.RenderSite(store.Site{
+			ID: 1, Domain: "secure.example.com", Type: siteType,
+			RootPath: "/srv/secure", TLSMode: "auto",
+		})
+		if !strings.Contains(got, "hide .git .env* .htpasswd .htaccess .user.ini .npmrc") {
+			t.Errorf("%s site does not hide sensitive dotfiles:\n%s", siteType, got)
+		}
+	}
+}

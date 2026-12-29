@@ -91,7 +91,6 @@ func TestSecretsEncryptedAtRestAndMigrated(t *testing.T) {
 	}
 }
 
-
 func TestTOTPSecretsEncryptedAtRestAndLegacyMigrated(t *testing.T) {
 	dir := t.TempDir()
 	s, err := Open(dir)

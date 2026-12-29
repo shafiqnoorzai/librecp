@@ -489,13 +489,18 @@ func TestViewerCannotReadWebsiteFilesOrBackups(t *testing.T) {
 		"/api/files/download?root=base&path=private.pem",
 		"/api/backups",
 		"/api/backups/12/download",
+		"/api/docker/containers/abc",
+		"/api/docker/containers/abc/logs",
+		"/api/docker/compose/site",
+		"/api/cron",
+		"/api/logs",
 	} {
 		r := httptest.NewRequest(http.MethodGet, path, nil)
 		if allowed, _ := s.roleAllowed(r, "viewer"); allowed {
 			t.Errorf("viewer should not access sensitive read endpoint %s", path)
 		}
 	}
-	for _, path := range []string{"/api/dashboard", "/api/sites", "/api/activity"} {
+	for _, path := range []string{"/api/dashboard", "/api/sites", "/api/activity", "/api/docker"} {
 		r := httptest.NewRequest(http.MethodGet, path, nil)
 		if allowed, _ := s.roleAllowed(r, "viewer"); !allowed {
 			t.Errorf("viewer should retain read access to %s", path)

@@ -134,3 +134,30 @@ func TestGitReleasePrune(t *testing.T) {
 		t.Errorf("expected %d archives on disk after prune, got %d", gitReleaseKeep, len(entries))
 	}
 }
+
+
+func TestGitDeployAPIHidesRepositoryCredentials(t *testing.T) {
+	srv, c, cfg := newFileTestServer(t)
+	root := filepath.Join(cfg.WebRoot, "git-secret.example.com")
+	if err := os.MkdirAll(root, 0o755); err != nil {
+		t.Fatal(err)
+	}
+	site, err := srv.store.CreateSite(store.Site{Name: "Git Secret", Domain: "git-secret.example.com", Type: "static", RootPath: root, TLSMode: "auto", Status: "active"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	id := strconv.FormatInt(site.ID, 10)
+	const repo = "https://deploy-user:deploy-token@example.com/org/private.git"
+	updated := c.expect("PUT", "/api/sites/"+id+"/git", map[string]any{"repo_url": repo, "branch": "main"}, 200)
+	if got := m(updated["deploy"])["repo_url"]; got != "https://example.com/org/private.git" {
+		t.Fatalf("update response exposed or mangled repository credentials: %v", got)
+	}
+	loaded := c.expect("GET", "/api/sites/"+id+"/git", nil, 200)
+	if got := m(loaded["deploy"])["repo_url"]; got != "https://example.com/org/private.git" {
+		t.Fatalf("get response exposed or mangled repository credentials: %v", got)
+	}
+	internal, err := srv.store.GetGitDeploy(site.ID)
+	if err != nil || internal.RepoURL != repo {
+		t.Fatalf("stored repository URL unavailable to deployer: %q, %v", internal.RepoURL, err)
+	}
+}

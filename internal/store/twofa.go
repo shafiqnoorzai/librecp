@@ -2,13 +2,21 @@ package store
 
 // SetUserTOTPSecret stores a pending TOTP secret (not yet enabled).
 func (s *Store) SetUserTOTPSecret(id int64, secret string) error {
-	_, err := s.db.Exec(`UPDATE users SET totp_secret = ?, totp_enabled = 0, recovery_codes = '' WHERE id = ?`, secret, id)
+	sealed, err := s.sealSecret(secret)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`UPDATE users SET totp_secret = ?, totp_enabled = 0, recovery_codes = '' WHERE id = ?`, sealed, id)
 	return err
 }
 
 // EnableUserTOTP activates TOTP with its recovery-code hashes.
 func (s *Store) EnableUserTOTP(id int64, secret, recoveryCodes string) error {
-	_, err := s.db.Exec(`UPDATE users SET totp_secret = ?, totp_enabled = 1, recovery_codes = ? WHERE id = ?`, secret, recoveryCodes, id)
+	sealed, err := s.sealSecret(secret)
+	if err != nil {
+		return err
+	}
+	_, err = s.db.Exec(`UPDATE users SET totp_secret = ?, totp_enabled = 1, recovery_codes = ? WHERE id = ?`, sealed, recoveryCodes, id)
 	return err
 }
 

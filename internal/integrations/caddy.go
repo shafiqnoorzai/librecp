@@ -89,7 +89,9 @@ func (c *Caddy) RenderSite(site store.Site) string {
 			}
 			fmt.Fprintf(&b, "\tphp_fastcgi unix//run/php/php%s-fpm.sock\n", ver)
 		}
-		b.WriteString("\tfile_server\n")
+		b.WriteString("\tfile_server {\n")
+		b.WriteString("\t\thide .git .env* .htpasswd .htaccess .user.ini .npmrc\n")
+		b.WriteString("\t}\n")
 	}
 	// Per-site edge controls: redirects, HSTS/custom headers and static caching.
 	for i, r := range site.Edge.Redirects {

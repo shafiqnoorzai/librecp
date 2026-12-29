@@ -15,6 +15,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/shafiqnoorzai/librecp/internal/config"
 	"github.com/shafiqnoorzai/librecp/internal/store"
@@ -428,5 +429,35 @@ func TestIsHTTPSAcceptsForwardedProtoFromLocalProxy(t *testing.T) {
 	r.Header.Set("X-Forwarded-Proto", "https")
 	if !s.isHTTPS(r) {
 		t.Fatal("isHTTPS() did not trust HTTPS forwarded by local proxy")
+	}
+}
+
+
+func TestRateLimiterBoundsUniqueKeys(t *testing.T) {
+	l := newRateLimiter(2, time.Minute)
+	l.maxKeys = 2
+	if !l.allow("one") || !l.allow("two") {
+		t.Fatal("initial rate-limit keys should be accepted")
+	}
+	if l.allow("three") {
+		t.Fatal("new key should be rejected when the key cap is reached")
+	}
+	if len(l.hits) != 2 {
+		t.Fatalf("rate limiter retained %d keys, want 2", len(l.hits))
+	}
+}
+
+func TestRateLimiterSweepsExpiredKeysAtCapacity(t *testing.T) {
+	l := newRateLimiter(2, time.Minute)
+	l.maxKeys = 1
+	l.hits["expired"] = []time.Time{time.Unix(1, 0)}
+	if !l.allow("new") {
+		t.Fatal("new key should be accepted after expired keys are swept")
+	}
+	if len(l.hits) != 1 {
+		t.Fatalf("rate limiter retained %d keys, want 1", len(l.hits))
+	}
+	if _, ok := l.hits["new"]; !ok {
+		t.Fatal("new key was not recorded after sweep")
 	}
 }
